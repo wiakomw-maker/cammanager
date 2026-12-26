@@ -74,8 +74,10 @@ class HikvisionService:
         await session.refresh(recorder)
         return recorder
 
-    async def sync_cameras(self, session: AsyncSession, recorder_id: int) -> tuple[int, int, int]:
-        recorder = await self.get_recorder(session, recorder_id)
+    async def sync_cameras(self, session: AsyncSession, recorder_id: int) -> tuple[int, int, int, int]:
+        recorder = await session.scalar(select(Recorder).where(Recorder.id == recorder_id).with_for_update())
+        if recorder is None:
+            raise RecorderNotFoundError
         async with self._client(recorder) as client:
             channels = await client.input_channels()
 
@@ -86,23 +88,29 @@ class HikvisionService:
         created = 0
         updated = 0
         for data in channels:
-            camera = existing.get(data["channel"])
+            camera = existing.pop(data["channel"], None)
             if camera is None:
                 session.add(Camera(recorder_id=recorder_id, **data))
                 created += 1
                 continue
-            if any(getattr(camera, key) and data.get(key) and getattr(camera, key) != data[key]
+            if camera.status == "removed" or any(getattr(camera, key) and data.get(key) and getattr(camera, key) != data[key]
                    for key in ("ip", "serial")):
                 camera.display_name = None
             for field, value in data.items():
                 setattr(camera, field, value)
             updated += 1
+        removed = 0
+        for camera in existing.values():
+            if camera.status != "removed":
+                camera.status = "removed"
+                camera.online = False
+                removed += 1
         await session.commit()
-        return created, updated, len(channels)
+        return created, updated, removed, len(channels)
 
     async def snapshot(self, session: AsyncSession, recorder_id: int, camera_id: int) -> tuple[bytes, str]:
         camera = await session.get(Camera, camera_id)
-        if camera is None or camera.recorder_id != recorder_id:
+        if camera is None or camera.status == "removed" or camera.recorder_id != recorder_id:
             raise RecorderNotFoundError
         recorder = await self.get_recorder(session, recorder_id)
         async with self._client(recorder) as client:

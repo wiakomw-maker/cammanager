@@ -123,12 +123,17 @@ class HikvisionClient:
             root = await self._get_xml("/System/Video/inputs/channels")
             direct_camera = True
         channels: list[dict[str, Any]] = []
-        for element in root.iter():
-            if _tag_name(element) not in {"InputProxyChannel", "VideoInputChannel"}:
-                continue
-            channel = _as_int(_text(element, "id"))
-            if channel is None:
-                continue
+        entry_tag = "VideoInputChannel" if direct_camera else "InputProxyChannel"
+        if _tag_name(root) != entry_tag + "List":
+            raise httpx.ProtocolError("Expected complete Hikvision channel list")
+        seen = set()
+        for element in root:
+            if _tag_name(element) != entry_tag:
+                raise httpx.ProtocolError("Unexpected entry in channel list")
+            channel = _as_int(element.findtext("{*}id"))
+            if not channel or channel < 1 or channel in seen:
+                raise httpx.ProtocolError("Invalid or duplicate channel ID")
+            seen.add(channel)
             channels.append(
                 {
                     "channel": channel,

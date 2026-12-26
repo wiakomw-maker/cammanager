@@ -19,7 +19,7 @@ service = CatalogService(Camera)
 
 @router.get("", response_model=list[CameraRead])
 async def list_cameras(session: DbSession) -> list[Camera]:
-    return await service.list(session)
+    return list(await session.scalars(select(Camera).where(Camera.status.is_distinct_from("removed")).order_by(Camera.id)))
 
 
 @router.get("/{camera_id}/osd-name")
@@ -35,7 +35,7 @@ async def write_osd_name(camera_id: int, payload: CameraOsdRename, session: DbSe
 async def _osd(camera_id, session, edit=None):
     query = select(Camera).where(Camera.id == camera_id)
     camera = await session.scalar(query.with_for_update() if edit else query)
-    if camera is None:
+    if camera is None or camera.status == "removed":
         raise HTTPException(404, "Brak kamery.")
     recorder = await session.get(Recorder, camera.recorder_id)
     try:
@@ -57,7 +57,7 @@ async def _osd(camera_id, session, edit=None):
 @router.patch("/{camera_id}/name", response_model=CameraRead)
 async def rename_camera(camera_id: int, payload: CameraRename, session: DbSession) -> Camera:
     camera = await session.get(Camera, camera_id)
-    if camera is None:
+    if camera is None or camera.status == "removed":
         raise HTTPException(404, "Brak kamery.")
     camera.display_name = payload.display_name or None
     await session.commit()

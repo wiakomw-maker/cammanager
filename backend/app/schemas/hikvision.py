@@ -20,4 +20,5 @@ class CameraSyncRead(BaseModel):
     recorder_id: int
     created: int
     updated: int
+    removed: int
     total: int

@@ -125,12 +125,12 @@ async def refresh_recorder(recorder_id: int, session: DbSession) -> Recorder:
 @router.post("/{recorder_id}/sync", response_model=CameraSyncRead)
 async def sync_recorder_cameras(recorder_id: int, session: DbSession) -> CameraSyncRead:
     try:
-        created, updated, total = await hikvision_service.sync_cameras(session, recorder_id)
+        created, updated, removed, total = await hikvision_service.sync_cameras(session, recorder_id)
     except RecorderNotFoundError as error:
         raise HTTPException(status_code=404, detail="Recorder not found") from error
-    except httpx.HTTPError as error:
-        raise HTTPException(status_code=502, detail="Unable to synchronize Hikvision recorder") from error
-    return CameraSyncRead(recorder_id=recorder_id, created=created, updated=updated, total=total)
+    except (httpx.HTTPError, ElementTree.ParseError) as error:
+        raise HTTPException(status_code=502, detail="Nie udało się odczytać pełnej listy kanałów.") from error
+    return CameraSyncRead(recorder_id=recorder_id, created=created, updated=updated, removed=removed, total=total)
 
 
 @router.get("/{recorder_id}/cameras/{camera_id}/snapshot", response_class=Response)

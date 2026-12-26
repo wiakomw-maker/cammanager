@@ -31,3 +31,9 @@ W **Rejestratory → Konta i uprawnienia → Edytuj uprawnienia** wybierz użytk
 ### Katalog kamer
 
 Przycisk **Zmień nazwę** w tabeli kamer odczytuje bieżącą nazwę OSD z fizycznej kamery. **Zapisz** aktualizuje nazwę wejścia, włącza wyświetlanie nazwy i odczytuje wynik. **Zapisz i następna** przechodzi do następnego kanału tego samego rejestratora. Po przepięciu urządzenia zsynchronizuj kanały. Jeśli kamera lub jej nazwa zmieni się między otwarciem formularza a zapisem, wczytaj dane ponownie. Dla kamery za rejestratorem panel wymaga dostępu sieciowego do jej API i zgodnych danych logowania. Kliknięcie nagłówka kolumny danych zmienia kolejność sortowania. Migawki są pobierane na żądanie z rejestratora. Panel obsługuje również urządzenia, które zwracają JPEG przez StreamingProxy.
+
+### Usunięcie kamery z rejestratora
+
+Synchronizacja porównuje katalog jednego rejestratora z listą skonfigurowanych wejść ISAPI. Nieobecny kanał jest oznaczany jako usunięty i znika z listy kamer. Kanał skonfigurowany, lecz odłączony, pozostaje widoczny ze statusem offline. Błąd pobrania listy zachowuje ostatni katalog. Ponowne skonfigurowanie kanału przywraca go na listę.
+
+W lokalnym Docker Compose backend odczekuje 60 sekund między cyklami synchronizacji, a otwarta karta panelu odczytuje katalog co 15 sekund. Przyciskiem **Rejestratory → Synchronizuj kamery** można sprawdzić konkretny rejestrator od razu.

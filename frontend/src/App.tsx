@@ -60,6 +60,22 @@ export default function App() {
   }, []);
   useEffect(() => { void load(); }, [load]);
 
+  useEffect(() => {
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    async function refreshCatalog() {
+      if (document.visibilityState === "visible") {
+        try {
+          const latest = await api<Camera[]>("/cameras");
+          if (active) setCameras(latest);
+        } catch { /* Keep the last catalog until the next successful read. */ }
+      }
+      if (active) timer = setTimeout(refreshCatalog, 15000);
+    }
+    timer = setTimeout(refreshCatalog, 15000);
+    return () => {active = false; clearTimeout(timer);};
+  }, []);
+
   const action = async (path: string, success: string) => {
     try { await api(path, { method: "POST" }); await load(); setError(success); }
     catch (cause) { setError(cause instanceof Error ? cause.message : "Operacja nie powiodła się."); }

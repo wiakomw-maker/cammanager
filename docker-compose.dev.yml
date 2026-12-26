@@ -20,6 +20,7 @@ services:
     environment:
       DATABASE_URL: postgresql+asyncpg://cam_dev:${CAM_DEV_DB_PASSWORD:?Missing local password}@db:5432/cam_dev
       CREDENTIALS_ENCRYPTION_KEY: ${CAM_DEV_KEY:?Missing local key}
+      CAMERA_SYNC_INTERVAL_SECONDS: 60
       WATCHFILES_FORCE_POLLING: "true"
     volumes:
       - ./backend/app:/app/app:ro
