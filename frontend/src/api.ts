@@ -1,7 +1,5 @@
-export type Company = { id: number; name: string; nip: string | null; created_at: string };
-export type Location = { id: number; company_id: number; name: string; address: string | null; city: string | null };
 export type Recorder = {
-  id: number; location_id: number; name: string; model: string | null; serial: string | null;
+  id: number; name: string; model: string | null; serial: string | null;
   firmware: string | null; ip: string; port: number; username: string; https: boolean;
   last_seen: string | null; status: string | null; hdd_status: string | null;
   hdd_total_bytes: number | null; hdd_free_bytes: number | null; temperature_celsius: number | null;

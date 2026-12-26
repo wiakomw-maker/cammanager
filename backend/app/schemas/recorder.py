@@ -4,7 +4,6 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class RecorderCreate(BaseModel):
-    location_id: int
     name: str = Field(max_length=255)
     model: str | None = Field(default=None, max_length=255)
     serial: str | None = Field(default=None, max_length=255)
@@ -18,7 +17,6 @@ class RecorderCreate(BaseModel):
 
 class RecorderRead(BaseModel):
     id: int
-    location_id: int
     name: str
     model: str | None
     serial: str | None

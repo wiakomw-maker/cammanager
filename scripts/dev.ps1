@@ -76,7 +76,7 @@ try {
             Invoke-Compose exec -T db pg_isready -U cam_dev -d cam_dev
             $revision = Invoke-Compose exec -T backend alembic current
             if (($revision -join ' ') -notmatch '\(head\)') { throw 'Baza deweloperska nie osiągnęła rewizji head.' }
-            foreach ($url in 'http://127.0.0.1:5173/', 'http://127.0.0.1:5173/api/companies', 'http://127.0.0.1:8000/companies') {
+            foreach ($url in 'http://127.0.0.1:5173/', 'http://127.0.0.1:5173/api/recorders', 'http://127.0.0.1:8000/recorders') {
                 try { $null = Invoke-WebRequest $url -UseBasicParsing -TimeoutSec 10 }
                 catch {
                     if ([int]$_.Exception.Response.StatusCode -eq 401) { continue }
@@ -86,7 +86,7 @@ try {
             }
             $token = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("admin:$panelPassword"))
             $headers = @{ Authorization = "Basic $token" }
-            foreach ($path in '/health', '/docs', '/openapi.json', '/companies', '/locations', '/recorders', '/cameras') {
+            foreach ($path in '/health', '/docs', '/openapi.json', '/recorders', '/cameras') {
                 $null = Invoke-WebRequest -Headers $headers "http://127.0.0.1:8000$path" -UseBasicParsing -TimeoutSec 10
             }
             $null = Invoke-WebRequest -Headers $headers 'http://127.0.0.1:5173/' -UseBasicParsing -TimeoutSec 10

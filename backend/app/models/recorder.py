@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import BigInteger, Boolean, DateTime, Float, ForeignKey, Integer, String
+from sqlalchemy import BigInteger, Boolean, DateTime, Float, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -10,7 +10,6 @@ from app.services.credentials import CredentialVault
 class Recorder(Base):
     __tablename__ = "recorders"
     id: Mapped[int] = mapped_column(primary_key=True)
-    location_id: Mapped[int] = mapped_column(ForeignKey("locations.id"), nullable=False, index=True)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     model: Mapped[str | None] = mapped_column(String(255))
     serial: Mapped[str | None] = mapped_column(String(255), unique=True)
@@ -26,7 +25,6 @@ class Recorder(Base):
     hdd_total_bytes: Mapped[int | None] = mapped_column(BigInteger)
     hdd_free_bytes: Mapped[int | None] = mapped_column(BigInteger)
     temperature_celsius: Mapped[float | None] = mapped_column(Float)
-    location: Mapped["Location"] = relationship(back_populates="recorders")
     cameras: Mapped[list["Camera"]] = relationship(back_populates="recorder")
 
     @property

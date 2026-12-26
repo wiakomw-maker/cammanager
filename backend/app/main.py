@@ -8,7 +8,7 @@ from sqlalchemy import select
 from app.core.config import get_settings
 from app.db.session import SessionLocal
 from app.models.recorder import Recorder
-from app.routers import cameras, companies, locations, recorders
+from app.routers import cameras, recorders
 from app.services.hikvision import HikvisionService
 
 logger = logging.getLogger(__name__)
@@ -46,8 +46,6 @@ async def lifespan(app):
 
 
 app = FastAPI(title="CAM Manager API", version="0.1.0", description="Hikvision device management API", lifespan=lifespan)
-app.include_router(companies.router)
-app.include_router(locations.router)
 app.include_router(recorders.router)
 app.include_router(cameras.router)
 

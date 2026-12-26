@@ -37,3 +37,7 @@ Przycisk **Zmień nazwę** w tabeli kamer odczytuje bieżącą nazwę OSD z fizy
 Synchronizacja porównuje katalog jednego rejestratora z listą skonfigurowanych wejść ISAPI. Nieobecny kanał jest oznaczany jako usunięty i znika z listy kamer. Kanał skonfigurowany, lecz odłączony, pozostaje widoczny ze statusem offline. Błąd pobrania listy zachowuje ostatni katalog. Ponowne skonfigurowanie kanału przywraca go na listę.
 
 W lokalnym Docker Compose backend odczekuje 60 sekund między cyklami synchronizacji, a otwarta karta panelu odczytuje katalog co 15 sekund. Przyciskiem **Rejestratory → Synchronizuj kamery** można sprawdzić konkretny rejestrator od razu.
+
+### Katalog jednej firmy
+
+Rejestratory dodaje się bezpośrednio w zakładce **Rejestratory**. Kamera należy do rejestratora i zachowuje jego identyfikator oraz numer kanału. Migracja 20261226_0006 przenosi historyczne firmy, lokalizacje i powiązania do schematu cam_archive_0006 na potrzeby wycofania migracji. Panel korzysta z publicznego katalogu rejestratorów i kamer.

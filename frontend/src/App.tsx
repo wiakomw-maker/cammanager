@@ -3,9 +3,7 @@ import CameraNameDialog from "./CameraNameDialog";
 import AccountManager from "./AccountManager";
 import AddIcon from "@mui/icons-material/Add";
 import CamerasIcon from "@mui/icons-material/Videocam";
-import CompaniesIcon from "@mui/icons-material/Business";
 import DashboardIcon from "@mui/icons-material/Dashboard";
-import LocationsIcon from "@mui/icons-material/LocationOn";
 import RecordersIcon from "@mui/icons-material/Dns";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import SyncIcon from "@mui/icons-material/Sync";
@@ -19,9 +17,9 @@ import {
 } from "@mui/material";
 import { FormEvent, ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 
-import { api, Camera, Company, Location, Recorder, snapshotUrl } from "./api";
+import { api, Camera, Recorder, snapshotUrl } from "./api";
 
-type View = "dashboard" | "companies" | "locations" | "recorders" | "cameras";
+type View = "dashboard" | "recorders" | "cameras";
 const drawerWidth = 244;
 
 const statusChip = (value: string | null | boolean) => {
@@ -33,13 +31,11 @@ const bytes = (value: number | null) => value === null ? "—" : `${(value / 102
 
 export default function App() {
   const [view, setView] = useState<View>("dashboard");
-  const [companies, setCompanies] = useState<Company[]>([]);
-  const [locations, setLocations] = useState<Location[]>([]);
   const [recorders, setRecorders] = useState<Recorder[]>([]);
   const [cameras, setCameras] = useState<Camera[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<"company" | "location" | "recorder" | null>(null);
+  const [addingRecorder, setAddingRecorder] = useState(false);
   const [renaming, setRenaming] = useState<Camera | null>(null);
   const nextCamera = renaming ? cameras.filter(c => c.recorder_id === renaming.recorder_id && c.channel > renaming.channel)
     .sort((a,b) => a.channel-b.channel)[0] : undefined;
@@ -51,10 +47,10 @@ export default function App() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [companyData, locationData, recorderData, cameraData] = await Promise.all([
-        api<Company[]>("/companies"), api<Location[]>("/locations"), api<Recorder[]>("/recorders"), api<Camera[]>("/cameras"),
+      const [recorderData, cameraData] = await Promise.all([
+        api<Recorder[]>("/recorders"), api<Camera[]>("/cameras"),
       ]);
-      setCompanies(companyData); setLocations(locationData); setRecorders(recorderData); setCameras(cameraData);
+      setRecorders(recorderData); setCameras(cameraData);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Nie udało się pobrać danych."); }
     finally { setLoading(false); }
   }, []);
@@ -86,14 +82,12 @@ export default function App() {
     catch (cause) { setError(cause instanceof Error ? cause.message : "Nie udało się usunąć rejestratora."); }
   };
   const names = useMemo(() => ({
-    company: new Map(companies.map((item) => [item.id, item.name])),
-    location: new Map(locations.map((item) => [item.id, item.name])),
     recorder: new Map(recorders.map((item) => [item.id, item.name])),
-  }), [companies, locations, recorders]);
+  }), [recorders]);
 
   const menu: Array<[View, string, ReactNode]> = [
-    ["dashboard", "Pulpit", <DashboardIcon />], ["companies", "Firmy", <CompaniesIcon />],
-    ["locations", "Lokalizacje", <LocationsIcon />], ["recorders", "Rejestratory", <RecordersIcon />],
+    ["dashboard", "Pulpit", <DashboardIcon />],
+    ["recorders", "Rejestratory", <RecordersIcon />],
     ["cameras", "Kamery", <CamerasIcon />],
   ];
   const title = menu.find(([key]) => key === view)?.[1] ?? "CAM Manager";
@@ -107,12 +101,12 @@ export default function App() {
     </Drawer>
     <Box component="main" sx={{ flexGrow: 1, p: 3, bgcolor: "background.default" }}><Toolbar />
       <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 3 }}><Typography variant="h4">{title}</Typography>
-        {view === "recorders" ? <Stack direction="row" spacing={1}><Button variant="outlined" startIcon={<UsersIcon />} onClick={() => setBulkUsersOpen(true)}>Konta i uprawnienia</Button><Button variant="contained" startIcon={<AddIcon />} onClick={() => setDialog("recorder")}>Dodaj</Button></Stack> : view !== "dashboard" && view !== "cameras" && <Button variant="contained" startIcon={<AddIcon />} onClick={() => setDialog(view.slice(0, -1) as "company" | "location")}>Dodaj</Button>}
+        {view === "recorders" && <Stack direction="row" spacing={1}><Button variant="outlined" startIcon={<UsersIcon />} onClick={() => setBulkUsersOpen(true)}>Konta i uprawnienia</Button><Button variant="contained" startIcon={<AddIcon />} onClick={() => setAddingRecorder(true)}>Dodaj</Button></Stack>}
       </Stack>
-      {loading ? <Box sx={{ textAlign: "center", py: 10 }}><CircularProgress /></Box> : <Content view={view} companies={companies} locations={locations} recorders={recorders} cameras={cameras} names={names} onRefresh={(id) => void action(`/recorders/${id}/refresh`, "Dane rejestratora odświeżone.")} onSync={(id) => void action(`/recorders/${id}/sync`, "Kamery zostały zsynchronizowane.")} onRename={setRenaming} onSnapshot={setSnapshot} onDelete={setDeleteTarget} onUsers={setUsersRecorder} />}
+      {loading ? <Box sx={{ textAlign: "center", py: 10 }}><CircularProgress /></Box> : <Content view={view} recorders={recorders} cameras={cameras} names={names} onRefresh={(id) => void action(`/recorders/${id}/refresh`, "Dane rejestratora odświeżone.")} onSync={(id) => void action(`/recorders/${id}/sync`, "Kamery zostały zsynchronizowane.")} onRename={setRenaming} onSnapshot={setSnapshot} onDelete={setDeleteTarget} onUsers={setUsersRecorder} />}
     </Box>
     {renaming && <CameraNameDialog key={renaming.id} camera={renaming} hasNext={!!nextCamera} close={() => setRenaming(null)} saved={(updated, next) => { setCameras(prev => prev.map(c => c.id === updated.id ? updated : c)); setRenaming(next ? nextCamera ?? null : null); }}/>}
-    <CreateDialog kind={dialog} companies={companies} locations={locations} onClose={() => setDialog(null)} onCreated={() => { setDialog(null); void load(); }} onError={setError} />
+    {addingRecorder && <AddRecorderDialog onClose={() => setAddingRecorder(false)} onCreated={() => { setAddingRecorder(false); void load(); }} onError={setError} />}
     <Dialog open={snapshot !== null} onClose={() => setSnapshot(null)} maxWidth="md" fullWidth><DialogTitle>Snapshot: {snapshot?.display_name || snapshot?.name}</DialogTitle><DialogContent>{snapshot && <Box component="img" src={snapshotUrl(snapshot.recorder_id, snapshot.id)} alt={`Snapshot ${snapshot.display_name || snapshot.name}`} sx={{ display: "block", width: "100%" }} />}</DialogContent></Dialog>
     <Dialog open={deleteTarget !== null} onClose={() => setDeleteTarget(null)}><DialogTitle>Usunąć rejestrator?</DialogTitle><DialogContent><Typography>Usunięty zostanie „{deleteTarget?.name}” oraz wszystkie przypisane do niego kamery. Tej operacji nie można cofnąć.</Typography></DialogContent><DialogActions><Button onClick={() => setDeleteTarget(null)}>Anuluj</Button><Button color="error" variant="contained" onClick={() => void deleteRecorder()}>Usuń</Button></DialogActions></Dialog>
     <UsersDialog recorder={usersRecorder} onClose={() => setUsersRecorder(null)} onError={setError} />
@@ -121,11 +115,9 @@ export default function App() {
   </Box>;
 }
 
-function Content({ view, companies, locations, recorders, cameras, names, onRefresh, onSync, onSnapshot, onRename, onDelete, onUsers }: { view: View; companies: Company[]; locations: Location[]; recorders: Recorder[]; cameras: Camera[]; names: { company: Map<number, string>; location: Map<number, string>; recorder: Map<number, string> }; onRefresh: (id: number) => void; onSync: (id: number) => void; onSnapshot: (camera: Camera) => void; onRename: (camera: Camera) => void; onDelete: (recorder: Recorder) => void; onUsers: (recorder: Recorder) => void }) {
-  if (view === "dashboard") return <Stack direction={{ xs: "column", md: "row" }} spacing={2}>{[["Firmy", companies.length], ["Lokalizacje", locations.length], ["Rejestratory online", recorders.filter((item) => item.status === "online").length], ["Kamery online", cameras.filter((item) => item.online).length]].map(([label, amount]) => <Paper key={String(label)} sx={{ p: 3, flex: 1 }}><Typography color="text.secondary">{label}</Typography><Typography variant="h3">{amount}</Typography></Paper>)}</Stack>;
-  if (view === "companies") return <DataTable values={{2: companies.map(c => Date.parse(c.created_at))}} heads={["Nazwa", "NIP", "Utworzono"]} rows={companies.map((item) => [item.name, item.nip || "—", new Date(item.created_at).toLocaleString("pl-PL")])} />;
-  if (view === "locations") return <DataTable heads={["Nazwa", "Firma", "Adres", "Miasto"]} rows={locations.map((item) => [item.name, names.company.get(item.company_id) || item.company_id, item.address || "—", item.city || "—"])} />;
-  if (view === "recorders") return <DataTable actions={[6]} values={{3:recorders.map(r => r.status),4:recorders.map(r => r.hdd_free_bytes),5:recorders.map(r => r.temperature_celsius)}} heads={["Nazwa", "Lokalizacja", "Adres", "Status", "HDD", "Temperatura", "Akcje"]} rows={recorders.map((item) => [item.name, names.location.get(item.location_id) || item.location_id, `${item.ip}:${item.port}`, statusChip(item.status), `${bytes(item.hdd_free_bytes)} / ${bytes(item.hdd_total_bytes)}`, item.temperature_celsius === null ? "—" : `${item.temperature_celsius} °C`, <Stack key={item.id} direction="row"><IconButton title="Użytkownicy" onClick={() => onUsers(item)}><UsersIcon /></IconButton><IconButton title="Odśwież" onClick={() => onRefresh(item.id)}><RefreshIcon /></IconButton><IconButton title="Synchronizuj kamery" onClick={() => onSync(item.id)}><SyncIcon /></IconButton><IconButton title="Usuń rejestrator" color="error" onClick={() => onDelete(item)}><DeleteIcon /></IconButton></Stack>])} />;
+function Content({ view, recorders, cameras, names, onRefresh, onSync, onSnapshot, onRename, onDelete, onUsers }: { view: View; recorders: Recorder[]; cameras: Camera[]; names: { recorder: Map<number, string> }; onRefresh: (id: number) => void; onSync: (id: number) => void; onSnapshot: (camera: Camera) => void; onRename: (camera: Camera) => void; onDelete: (recorder: Recorder) => void; onUsers: (recorder: Recorder) => void }) {
+  if (view === "dashboard") return <Stack direction={{ xs: "column", md: "row" }} spacing={2}>{[["Rejestratory", recorders.length], ["Kamery", cameras.length], ["Rejestratory online", recorders.filter((item) => item.status === "online").length], ["Kamery online", cameras.filter((item) => item.online).length]].map(([label, amount]) => <Paper key={String(label)} sx={{ p: 3, flex: 1 }}><Typography color="text.secondary">{label}</Typography><Typography variant="h3">{amount}</Typography></Paper>)}</Stack>;
+  if (view === "recorders") return <DataTable actions={[5]} values={{2:recorders.map(r => r.status),3:recorders.map(r => r.hdd_free_bytes),4:recorders.map(r => r.temperature_celsius)}} heads={["Nazwa", "Adres", "Status", "HDD", "Temperatura", "Akcje"]} rows={recorders.map((item) => [item.name, `${item.ip}:${item.port}`, statusChip(item.status), `${bytes(item.hdd_free_bytes)} / ${bytes(item.hdd_total_bytes)}`, item.temperature_celsius === null ? "—" : `${item.temperature_celsius} °C`, <Stack key={item.id} direction="row"><IconButton title="Użytkownicy" onClick={() => onUsers(item)}><UsersIcon /></IconButton><IconButton title="Odśwież" onClick={() => onRefresh(item.id)}><RefreshIcon /></IconButton><IconButton title="Synchronizuj kamery" onClick={() => onSync(item.id)}><SyncIcon /></IconButton><IconButton title="Usuń rejestrator" color="error" onClick={() => onDelete(item)}><DeleteIcon /></IconButton></Stack>])} />;
   return <DataTable actions={[6]} values={{5:cameras.map(c => Number(c.online))}} heads={["Kanał", "Nazwa", "Rejestrator", "Adres IP", "Model", "Status", "Akcje"]} rows={cameras.map((item) => [item.channel, item.display_name || item.name, names.recorder.get(item.recorder_id) || item.recorder_id, item.ip || "—", item.model || "—", statusChip(item.online), <Stack key={item.id} direction="row"><Button size="small" onClick={() => onSnapshot(item)}>Podgląd</Button><Button size="small" onClick={() => onRename(item)}>Zmień nazwę</Button></Stack>])} />;
 }
 
@@ -159,15 +151,28 @@ function UsersDialog({ recorder, onClose, onError }: { recorder: Recorder | null
 
 
 
-function CreateDialog({ kind, companies, locations, onClose, onCreated, onError }: { kind: "company" | "location" | "recorder" | null; companies: Company[]; locations: Location[]; onClose: () => void; onCreated: () => void; onError: (message: string) => void }) {
-  const [form, setForm] = useState<Record<string, string>>({});
-  useEffect(() => setForm({}), [kind]);
-  if (!kind) return null;
-  const submit = async (event: FormEvent) => { event.preventDefault(); const body: Record<string, unknown> = { ...form }; if (kind === "location") body.company_id = Number(form.company_id); if (kind === "recorder") { body.location_id = Number(form.location_id); body.port = Number(form.port || 443); body.https = form.https !== "false"; } try { await api(`/${kind}s`, { method: "POST", body: JSON.stringify(body) }); onCreated(); } catch (cause) { onError(cause instanceof Error ? cause.message : "Nie udało się zapisać danych."); } };
-  const field = (name: string, label: string, type = "text") => <TextField required={name === "name" || name === "ip" || name === "username" || name === "password"} type={type} label={label} value={form[name] || ""} onChange={(event) => setForm({ ...form, [name]: event.target.value })} fullWidth />;
-  return <Dialog open onClose={onClose} fullWidth maxWidth="sm" PaperProps={{ component: "form", onSubmit: submit }}><DialogTitle>Dodaj: {kind === "company" ? "firma" : kind === "location" ? "lokalizacja" : "rejestrator"}</DialogTitle><DialogContent><Stack spacing={2} sx={{ pt: 1 }}>
-    {kind === "company" && <>{field("name", "Nazwa firmy")}{field("nip", "NIP")}</>}
-    {kind === "location" && <><TextField select required label="Firma" value={form.company_id || ""} onChange={(event) => setForm({ ...form, company_id: event.target.value })}>{companies.map((item) => <MenuItem key={item.id} value={item.id}>{item.name}</MenuItem>)}</TextField>{field("name", "Nazwa lokalizacji")}{field("address", "Adres")}{field("city", "Miasto")}</>}
-    {kind === "recorder" && <><TextField select required label="Lokalizacja" value={form.location_id || ""} onChange={(event) => setForm({ ...form, location_id: event.target.value })}>{locations.map((item) => <MenuItem key={item.id} value={item.id}>{item.name}</MenuItem>)}</TextField>{field("name", "Nazwa")}{field("ip", "Adres IP")}{field("port", "Port", "number")}{field("username", "Użytkownik")}{field("password", "Hasło", "password")}<TextField select label="Protokół" value={form.https ?? "true"} onChange={(event) => setForm({ ...form, https: event.target.value })}><MenuItem value="true">HTTPS</MenuItem><MenuItem value="false">HTTP</MenuItem></TextField></>}
-  </Stack></DialogContent><DialogActions><Button onClick={onClose}>Anuluj</Button><Button type="submit" variant="contained">Zapisz</Button></DialogActions></Dialog>;
+function AddRecorderDialog({ onClose, onCreated, onError }: { onClose: () => void; onCreated: () => void; onError: (message: string) => void }) {
+  const [form, setForm] = useState({ name: "", ip: "", port: "443", username: "", password: "", https: true });
+  const [saving, setSaving] = useState(false);
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (saving) return;
+    setSaving(true);
+    try {
+      await api("/recorders", { method: "POST", body: JSON.stringify({ ...form, port: Number(form.port) }) });
+      onCreated();
+    } catch { onError("Nie udało się dodać rejestratora."); }
+    finally { setSaving(false); }
+  }
+  return <Dialog open onClose={saving ? undefined : onClose} fullWidth maxWidth="sm" PaperProps={{ component: "form", onSubmit: submit }}>
+    <DialogTitle>Dodaj rejestrator</DialogTitle><DialogContent><Stack spacing={2} sx={{ pt: 1 }}>
+      {([["name","Nazwa","text"],["ip","Adres IP","text"],["port","Port","number"],["username","Użytkownik","text"],["password","Hasło","password"]] as const).map(([field,label,type]) =>
+        <TextField key={field} required label={label} type={type} value={form[field]} disabled={saving}
+          onChange={e => setForm({...form,[field]:e.target.value})} />)}
+      <TextField select label="Protokół" value={form.https ? "https" : "http"} disabled={saving}
+        onChange={e => setForm({...form,https:e.target.value==="https"})}>
+        <MenuItem value="https">HTTPS</MenuItem><MenuItem value="http">HTTP</MenuItem>
+      </TextField>
+    </Stack></DialogContent><DialogActions><Button disabled={saving} onClick={onClose}>Anuluj</Button>
+      <Button disabled={saving} type="submit" variant="contained">Zapisz</Button></DialogActions></Dialog>;
 }
