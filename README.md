@@ -2,6 +2,10 @@
 
 CAM Manager is a Hikvision-only device management application. Sprint 1 provides FastAPI and PostgreSQL foundations with management APIs for companies, locations, recorders, and cameras.
 
+## Local development on Windows
+
+Use the [local development guide](docs/DEVELOPMENT.md) for the isolated Docker Desktop environment, hot reload and smoke tests.
+
 ## Start
 
 ```bash

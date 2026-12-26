@@ -1,0 +1,19 @@
+# Lokalne środowisko Windows
+
+W katalogu C:\Projects\CAM-Manager uruchom Docker Desktop z silnikiem Linux i wykonaj w PowerShell:
+
+```powershell
+.\scripts\dev.ps1 config
+.\scripts\dev.ps1 start
+.\scripts\dev.ps1 test
+.\scripts\dev.ps1 status
+.\scripts\dev.ps1 stop
+```
+
+Skrypt korzysta z lokalnego potoku Windows dockerDesktopLinuxEngine, oddzielnego projektu Compose cam-manager-dev i samodzielnego pliku docker-compose.dev.yml. Przy pierwszym wywołaniu generuje hasło i klucz Fernet w ignorowanym pliku .env.dev. Zachowaj go przy ponownych uruchomieniach. Nie definiuj CAM_DEV_DB_PASSWORD ani CAM_DEV_KEY w środowisku powłoki. PostgreSQL 17 przechowuje dane w wolumenie projektu, dostępnym przez wewnętrzną sieć Compose. Polecenie stop zachowuje wolumen.
+
+Frontend działa pod http://127.0.0.1:5173, backend pod http://127.0.0.1:8000, a Swagger pod http://127.0.0.1:8000/docs. Start wykonuje migracje na bazie cam_dev. Uvicorn obserwuje backend/app, a Vite frontend/src. Po zmianie zależności wykonaj ponownie start. Test sprawdza gotowość PostgreSQL, bieżącą rewizję Alembic, trasy katalogu, proxy Vite i kompilację frontendu. Używaj syntetycznych rekordów. Dane produkcyjne wymagają oddzielnej zgody.
+
+### Logowanie do panelu lokalnego
+
+Uruchom w katalogu projektu `.\scripts\dev.ps1 login`. Skrypt skopiuje do schowka hasło lokalnego konta admin. Wejdź na http://127.0.0.1:5173 i wklej hasło w oknie logowania przeglądarki. Swagger na porcie 8000 może poprosić o te same dane. Konto służy wyłącznie do lokalnego środowiska deweloperskiego. Nginx chroni oba opublikowane porty, a aplikacja i PostgreSQL korzystają z sieci wewnętrznej Compose.
