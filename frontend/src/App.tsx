@@ -19,7 +19,7 @@ import { FormEvent, ReactNode, useCallback, useEffect, useMemo, useState } from 
 
 import { api, Camera, Recorder, snapshotUrl } from "./api";
 
-type View = "dashboard" | "recorders" | "cameras";
+type View = "dashboard" | "recorders" | "cameras" | "users";
 type CameraStatus = "online" | "offline" | "unknown";
 
 function cameraStatus(camera: Camera): CameraStatus {
@@ -69,7 +69,7 @@ export default function App() {
   const [snapshot, setSnapshot] = useState<Camera | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Recorder | null>(null);
   const [usersRecorder, setUsersRecorder] = useState<Recorder | null>(null);
-  const [bulkUsersOpen, setBulkUsersOpen] = useState(false);
+  const [accountsBusy, setAccountsBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -117,19 +117,20 @@ export default function App() {
     ["dashboard", "Pulpit", <DashboardIcon />],
     ["recorders", "Rejestratory", <RecordersIcon />],
     ["cameras", "Kamery", <CamerasIcon />],
+    ["users", "Użytkownicy", <UsersIcon />],
   ];
   const title = menu.find(([key]) => key === view)?.[1] ?? "CAM Manager";
 
   return <Box sx={{ display: "flex", minHeight: "100vh" }}>
     <AppBar position="fixed" sx={{ zIndex: (theme) => theme.zIndex.drawer + 1 }}>
-      <Toolbar><Typography variant="h6" sx={{ fontWeight: 700, letterSpacing: 0.4 }}>CAM Manager</Typography><Box sx={{ flexGrow: 1 }} /><Button color="inherit" startIcon={<RefreshIcon />} onClick={() => void load()}>Odśwież</Button></Toolbar>
+      <Toolbar><Typography variant="h6" sx={{ fontWeight: 700, letterSpacing: 0.4 }}>CAM Manager</Typography><Box sx={{ flexGrow: 1 }} /><Button color="inherit" disabled={accountsBusy} startIcon={<RefreshIcon />} onClick={() => void load()}>Odśwież</Button></Toolbar>
     </AppBar>
     <Drawer variant="permanent" sx={{ width: drawerWidth, flexShrink: 0, "& .MuiDrawer-paper": { width: drawerWidth, boxSizing: "border-box" } }}>
-      <Toolbar /><List>{menu.map(([key, label, icon]) => <ListItemButton key={key} selected={view === key} onClick={() => setView(key)}><ListItemIcon>{icon}</ListItemIcon><ListItemText primary={label} /></ListItemButton>)}</List>
+      <Toolbar /><List>{menu.map(([key, label, icon]) => <ListItemButton key={key} disabled={accountsBusy} selected={view === key} onClick={() => setView(key)}><ListItemIcon>{icon}</ListItemIcon><ListItemText primary={label} /></ListItemButton>)}</List>
     </Drawer>
     <Box component="main" sx={{ flexGrow: 1, p: 3, bgcolor: "background.default" }}><Toolbar />
       <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 3 }}><Typography variant="h4">{title}</Typography>
-        {view === "recorders" && <Stack direction="row" spacing={1}><Button variant="outlined" startIcon={<UsersIcon />} onClick={() => setBulkUsersOpen(true)}>Konta i uprawnienia</Button><Button variant="contained" startIcon={<AddIcon />} onClick={() => setAddingRecorder(true)}>Dodaj</Button></Stack>}
+        {view === "recorders" && <Button variant="contained" startIcon={<AddIcon />} onClick={() => setAddingRecorder(true)}>Dodaj</Button>}
       </Stack>
       {view === "recorders" && <Stack direction="row" spacing={2} sx={{ mb: 2 }} alignItems="center">
         <TextField id="filter-recorder-status" select size="small" label="Status rejestratora"
@@ -152,14 +153,13 @@ export default function App() {
         </TextField>
         <Typography role="status">Liczba kamer: {filteredCameras.length}</Typography>
       </Stack>}
-      {loading ? <Box sx={{ textAlign: "center", py: 10 }}><CircularProgress /></Box> : <Content view={view} onOpenCameras={openCameras} onOpenRecorders={openRecorders} recorders={view === "recorders" ? filteredRecorders : recorders} cameras={view === "cameras" ? filteredCameras : cameras} names={names} onRefresh={(id) => void action(`/recorders/${id}/refresh`, "Dane rejestratora odświeżone.")} onSync={(id) => void action(`/recorders/${id}/sync`, "Kamery zostały zsynchronizowane.")} onRename={setRenaming} onSnapshot={setSnapshot} onDelete={setDeleteTarget} onUsers={setUsersRecorder} />}
+      {loading ? <Box sx={{ textAlign: "center", py: 10 }}><CircularProgress /></Box> : view === "users" ? <AccountManager recorders={recorders} cameras={cameras} busy={accountsBusy} setBusy={setAccountsBusy} /> : <Content view={view} onOpenCameras={openCameras} onOpenRecorders={openRecorders} recorders={view === "recorders" ? filteredRecorders : recorders} cameras={view === "cameras" ? filteredCameras : cameras} names={names} onRefresh={(id) => void action(`/recorders/${id}/refresh`, "Dane rejestratora odświeżone.")} onSync={(id) => void action(`/recorders/${id}/sync`, "Kamery zostały zsynchronizowane.")} onRename={setRenaming} onSnapshot={setSnapshot} onDelete={setDeleteTarget} onUsers={setUsersRecorder} />}
     </Box>
     {renaming && <CameraNameDialog key={renaming.id} camera={renaming} hasNext={!!nextCamera} close={() => setRenaming(null)} saved={(updated, next) => { setCameras(prev => prev.map(c => c.id === updated.id ? updated : c)); setRenaming(next ? nextCamera ?? null : null); }}/>}
     {addingRecorder && <AddRecorderDialog onClose={() => setAddingRecorder(false)} onCreated={() => { setAddingRecorder(false); void load(); }} onError={setError} />}
     <Dialog open={snapshot !== null} onClose={() => setSnapshot(null)} maxWidth="md" fullWidth><DialogTitle>Snapshot: {snapshot?.display_name || snapshot?.name}</DialogTitle><DialogContent>{snapshot && <Box component="img" src={snapshotUrl(snapshot.recorder_id, snapshot.id)} alt={`Snapshot ${snapshot.display_name || snapshot.name}`} sx={{ display: "block", width: "100%" }} />}</DialogContent></Dialog>
     <Dialog open={deleteTarget !== null} onClose={() => setDeleteTarget(null)}><DialogTitle>Usunąć rejestrator?</DialogTitle><DialogContent><Typography>Usunięty zostanie „{deleteTarget?.name}” oraz wszystkie przypisane do niego kamery. Tej operacji nie można cofnąć.</Typography></DialogContent><DialogActions><Button onClick={() => setDeleteTarget(null)}>Anuluj</Button><Button color="error" variant="contained" onClick={() => void deleteRecorder()}>Usuń</Button></DialogActions></Dialog>
     <UsersDialog recorder={usersRecorder} onClose={() => setUsersRecorder(null)} onError={setError} />
-    {bulkUsersOpen && <AccountManager recorders={recorders} cameras={cameras} onClose={() => setBulkUsersOpen(false)} />}
     <Snackbar open={error !== null} autoHideDuration={5000} onClose={() => setError(null)}><Alert severity={error?.includes("odświeżone") || error?.includes("zsynchronizowane") ? "success" : "error"} onClose={() => setError(null)}>{error}</Alert></Snackbar>
   </Box>;
 }

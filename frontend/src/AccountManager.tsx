@@ -1,7 +1,7 @@
 import DataTable from "./DataTable";
 import PermissionEditor from "./PermissionEditor";
 import { useEffect, useState, FormEvent } from "react";
-import { Alert, Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, MenuItem, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Box, Button, Checkbox, Chip, FormControlLabel, MenuItem, Stack, TextField, Typography } from "@mui/material";
 import { api, Camera, Recorder } from "./api";
 
 type Rights = { preview: boolean | null; playBack: boolean | null };
@@ -54,13 +54,12 @@ function RecorderAccounts({ recorder, cameras, rotate }: { recorder: Recorder; c
   </Stack>;
 }
 
-export default function AccountManager({ recorders, cameras, onClose }: { recorders: Recorder[]; cameras: Camera[]; onClose: () => void }) {
+export default function AccountManager({ recorders, cameras, busy, setBusy }: { recorders: Recorder[]; cameras: Camera[]; busy: boolean; setBusy: (busy: boolean) => void }) {
   const [mode, setMode] = useState<Mode>("audit");
   const [ids, setIds] = useState<number[]>([]);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState("operator");
-  const [busy, setBusy] = useState(false);
   const [results, setResults] = useState<Result[]>([]);
   const [error, setError] = useState("");
   function changeMode(value: Mode) {
@@ -78,9 +77,8 @@ export default function AccountManager({ recorders, cameras, onClose }: { record
     } catch { setError("Nie uzyskano wyniku operacji. Sprawdź konta na urządzeniach przed ponowieniem."); }
     finally { setPassword(""); setBusy(false); }
   }
-  return <Dialog open onClose={busy ? undefined : onClose} fullWidth maxWidth="md">
-    <DialogTitle>Użytkownicy rejestratorów</DialogTitle><DialogContent><Stack spacing={2} sx={{ pt: 1 }}>
-      <Stack direction="row" spacing={1}>{([["audit","Konta i uprawnienia"],["edit","Edytuj uprawnienia"],["create","Utwórz konto"],["password","Zmień hasło"]] as const).map(([v,label]) =>
+  return <Stack spacing={2} sx={{ maxWidth: 1000 }}>
+      <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">{([["audit","Konta i uprawnienia"],["edit","Edytuj uprawnienia"],["create","Utwórz konto"],["password","Zmień hasło"]] as const).map(([v,label]) =>
         <Button key={v} disabled={busy} variant={v === mode ? "contained" : "outlined"} onClick={() => changeMode(v)}>{label}</Button>)}</Stack>
       {mode === "edit" ? <PermissionEditor {...{recorders, cameras, busy, setBusy}}/> : mode === "audit" ? recorders.map(r => <RecorderAccounts key={r.id} recorder={r} cameras={cameras} rotate={name => {
         changeMode("password"); setUsername(name); setIds([r.id]);
@@ -98,6 +96,5 @@ export default function AccountManager({ recorders, cameras, onClose }: { record
         {error && <Alert severity="error">{error}</Alert>}
         {results.map(r => <Alert key={r.recorder_id} severity={r.success ? "success" : "warning"}>{r.recorder_name} — {r.detail}</Alert>)}
       </Stack>}
-    </Stack></DialogContent><DialogActions><Button disabled={busy} onClick={onClose}>Zamknij</Button></DialogActions>
-  </Dialog>;
+  </Stack>;
 }
