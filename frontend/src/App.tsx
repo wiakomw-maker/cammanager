@@ -45,7 +45,7 @@ export default function App() {
   const [recorderStatus, setRecorderStatus] = useState<"all" | "online" | "offline">("all");
   const filteredRecorders = recorders.filter(r => recorderStatus === "all" || r.status === recorderStatus);
 
-  function openRecorders(status: "online" | "offline") {
+  function openRecorders(status: "all" | "online" | "offline") {
     setRecorderStatus(status);
     setView("recorders");
   }
@@ -164,29 +164,31 @@ export default function App() {
   </Box>;
 }
 
-function Content({ view, onOpenRecorders, onOpenCameras, recorders, cameras, names, onRefresh, onSync, onSnapshot, onRename, onDelete, onUsers }: { view: View; onOpenRecorders: (status: "online" | "offline") => void; onOpenCameras: (id: number | "all", status?: CameraStatus) => void; recorders: Recorder[]; cameras: Camera[]; names: { recorder: Map<number, string> }; onRefresh: (id: number) => void; onSync: (id: number) => void; onSnapshot: (camera: Camera) => void; onRename: (camera: Camera) => void; onDelete: (recorder: Recorder) => void; onUsers: (recorder: Recorder) => void }) {
+function Content({ view, onOpenRecorders, onOpenCameras, recorders, cameras, names, onRefresh, onSync, onSnapshot, onRename, onDelete, onUsers }: { view: View; onOpenRecorders: (status: "all" | "online" | "offline") => void; onOpenCameras: (id: number | "all", status?: CameraStatus | "all") => void; recorders: Recorder[]; cameras: Camera[]; names: { recorder: Map<number, string> }; onRefresh: (id: number) => void; onSync: (id: number) => void; onSnapshot: (camera: Camera) => void; onRename: (camera: Camera) => void; onDelete: (recorder: Recorder) => void; onUsers: (recorder: Recorder) => void }) {
   if (view === "dashboard") {
     const totals = { online: 0, offline: 0, unknown: 0 };
     for (const camera of cameras) totals[cameraStatus(camera)]++;
     return <Stack direction={{ xs: "column", md: "row" }} spacing={2} useFlexGap flexWrap="wrap">
-      {[
-        ["Rejestratory", recorders.length], ["Kamery", cameras.length],
-      ].map(([label, amount]) => <Paper key={label} sx={{ p: 3, flex: 1 }}>
-        <Typography color="text.secondary">{label}</Typography><Typography variant="h3">{amount}</Typography>
-      </Paper>)}
-      {(["Rejestratory", "Kamery"] as const).flatMap(group => (["online", "offline"] as const).map(status => {
-        const count = group === "Kamery" ? totals[status] : recorders.filter(r => r.status === status).length;
-        const color = status === "online" ? "success.main" : count > 0 ? "error.main" : "text.secondary";
+      {([
+        ["Rejestratory", "all"], ["Kamery", "all"],
+        ["Rejestratory", "online"], ["Rejestratory", "offline"],
+        ["Kamery", "online"], ["Kamery", "offline"],
+      ] as const).map(([group, status]) => {
+        const isCamera = group === "Kamery";
+        const count = status === "all"
+          ? (isCamera ? cameras.length : recorders.length)
+          : (isCamera ? totals[status] : recorders.filter(r => r.status === status).length);
+        const color = status === "online" ? "success.main" : status === "offline" && count > 0 ? "error.main" : "text.primary";
         return <Paper key={group + status} sx={{ display: "flex", flex: 1 }}>
-          <ButtonBase onClick={() => group === "Kamery" ? onOpenCameras("all", status) : onOpenRecorders(status)}
+          <ButtonBase onClick={() => isCamera ? onOpenCameras("all", status) : onOpenRecorders(status)}
             sx={{ p: 3, width: "100%", flexDirection: "column", alignItems: "flex-start", color,
                   borderRadius: "inherit", "&:hover": { bgcolor: "action.hover" },
                   "&.Mui-focusVisible": { outline: "2px solid currentColor" } }}>
-            <Typography component="span">{group} {status}</Typography>
+            <Typography component="span">{status === "all" ? group : group + " " + status}</Typography>
             <Typography component="span" variant="h3">{count}</Typography>
           </ButtonBase>
         </Paper>;
-      }))}
+      })}
     </Stack>;
   }
   if (view === "recorders") {
