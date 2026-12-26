@@ -150,23 +150,28 @@ export default function App() {
 
 function Content({ view, onOpenCameras, recorders, cameras, names, onRefresh, onSync, onSnapshot, onRename, onDelete, onUsers }: { view: View; onOpenCameras: (id: number | "all", status?: CameraStatus) => void; recorders: Recorder[]; cameras: Camera[]; names: { recorder: Map<number, string> }; onRefresh: (id: number) => void; onSync: (id: number) => void; onSnapshot: (camera: Camera) => void; onRename: (camera: Camera) => void; onDelete: (recorder: Recorder) => void; onUsers: (recorder: Recorder) => void }) {
   if (view === "dashboard") {
-    const offline = cameras.filter(camera => cameraStatus(camera) === "offline").length;
+    const totals = { online: 0, offline: 0, unknown: 0 };
+    for (const camera of cameras) totals[cameraStatus(camera)]++;
     return <Stack direction={{ xs: "column", md: "row" }} spacing={2} useFlexGap flexWrap="wrap">
       {[
         ["Rejestratory", recorders.length], ["Kamery", cameras.length],
         ["Rejestratory online", recorders.filter(r => r.status === "online").length],
-        ["Kamery online", cameras.filter(c => c.online).length],
       ].map(([label, amount]) => <Paper key={label} sx={{ p: 3, flex: 1 }}>
         <Typography color="text.secondary">{label}</Typography><Typography variant="h3">{amount}</Typography>
       </Paper>)}
-      <Paper sx={{ display: "flex", flex: 1 }}>
-        <ButtonBase onClick={() => onOpenCameras("all", "offline")}
-          sx={{ p: 3, width: "100%", flexDirection: "column", alignItems: "flex-start", color: "error.main",
-                borderRadius: "inherit", "&:hover": { bgcolor: "action.hover" },
-                "&.Mui-focusVisible": { outline: "2px solid currentColor" } }}>
-          <Typography component="span">Kamery offline</Typography><Typography component="span" variant="h3">{offline}</Typography>
-        </ButtonBase>
-      </Paper>
+      {(["online", "offline"] as const).map(status => {
+        const count = totals[status];
+        const color = status === "online" ? "success.main" : count > 0 ? "error.main" : "text.secondary";
+        return <Paper key={status} sx={{ display: "flex", flex: 1 }}>
+          <ButtonBase onClick={() => onOpenCameras("all", status)}
+            sx={{ p: 3, width: "100%", flexDirection: "column", alignItems: "flex-start", color,
+                  borderRadius: "inherit", "&:hover": { bgcolor: "action.hover" },
+                  "&.Mui-focusVisible": { outline: "2px solid currentColor" } }}>
+            <Typography component="span">Kamery {status}</Typography>
+            <Typography component="span" variant="h3">{count}</Typography>
+          </ButtonBase>
+        </Paper>;
+      })}
     </Stack>;
   }
   if (view === "recorders") {
@@ -180,7 +185,7 @@ function Content({ view, onOpenCameras, recorders, cameras, names, onRefresh, on
     }
     const countButton = (recorder: Recorder, status: "online" | "offline") => {
       const count = counts.get(recorder.id)?.[status] ?? 0;
-      return <Button key={status} size="small" color={status === "offline" ? "error" : "primary"} aria-label={`Kamery ${status}: ${count}, ${recorder.name}`}
+      return <Button key={status} size="small" color={status === "online" ? "primary" : count > 0 ? "error" : "inherit"} aria-label={`Kamery ${status}: ${count}, ${recorder.name}`}
         onClick={() => onOpenCameras(recorder.id, status)}>{count}</Button>;
     };
     return <DataTable onRowClick={index => onOpenCameras(recorders[index].id)} actions={[7]}

@@ -44,4 +44,4 @@ Rejestratory dodaje się bezpośrednio w zakładce **Rejestratory**. Kamera nale
 
 W zakładce **Kamery** filtry **Rejestrator** i **Status kamery** działają łącznie. Kliknięcie komórki danych w wierszu rejestratora otwiera jego kamery ze wszystkimi statusami. Przyciski w kolumnie **Akcje** wykonują swoje operacje w widoku rejestratorów.
 W tabeli rejestratorów kliknięcie liczby w kolumnie **Kamery offline** lub **Kamery online** otwiera kamery danego rejestratora z odpowiednim filtrem statusu. Kamery o nieznanym statusie są widoczne na pełnej liście.
-Czerwony kafelek **Kamery offline** na pulpicie otwiera listę niedostępnych kamer ze wszystkich rejestratorów, niezależnie od poprzedniego wyboru urządzenia.
+Na pulpicie kafelki **Kamery online** i **Kamery offline** otwierają odpowiednią listę ze wszystkich rejestratorów. Kafelek online jest zielony. Kafelek i liczniki offline są czerwone przy wartości większej od zera, a przy zerze mają neutralny kolor.
