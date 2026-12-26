@@ -17,6 +17,7 @@ services:
       context: ./backend
       dockerfile: ../docker/backend.Dockerfile
     environment:
+      CREDENTIALS_ENCRYPTION_KEY: ${CREDENTIALS_ENCRYPTION_KEY:?Set an external Fernet key}
       DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://cammanager:change-me@db:5432/cammanager}
     ports: ["8000:8000"]
     depends_on:
