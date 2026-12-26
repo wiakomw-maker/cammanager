@@ -20,6 +20,13 @@ import { FormEvent, ReactNode, useCallback, useEffect, useMemo, useState } from 
 import { api, Camera, Recorder, snapshotUrl } from "./api";
 
 type View = "dashboard" | "recorders" | "cameras";
+type CameraStatus = "online" | "offline" | "unknown";
+
+function cameraStatus(camera: Camera): CameraStatus {
+  if (camera.online) return "online";
+  return camera.status === "offline" ? "offline" : "unknown";
+}
+
 const drawerWidth = 244;
 
 const statusChip = (value: string | null | boolean) => {
@@ -33,6 +40,18 @@ export default function App() {
   const [view, setView] = useState<View>("dashboard");
   const [recorders, setRecorders] = useState<Recorder[]>([]);
   const [cameras, setCameras] = useState<Camera[]>([]);
+  const [recorderFilter, setRecorderFilter] = useState<number | "all">("all");
+  const [statusFilter, setStatusFilter] = useState<CameraStatus | "all">("all");
+  const filteredCameras = cameras.filter(camera =>
+    (recorderFilter === "all" || camera.recorder_id === recorderFilter) &&
+    (statusFilter === "all" || cameraStatus(camera) === statusFilter));
+
+  function openRecorderCameras(id: number) {
+    setRecorderFilter(id);
+    setStatusFilter("all");
+    setView("cameras");
+  }
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [addingRecorder, setAddingRecorder] = useState(false);
@@ -51,6 +70,7 @@ export default function App() {
         api<Recorder[]>("/recorders"), api<Camera[]>("/cameras"),
       ]);
       setRecorders(recorderData); setCameras(cameraData);
+      setRecorderFilter(current => recorderData.some(r => r.id === current) ? current : "all");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Nie udało się pobrać danych."); }
     finally { setLoading(false); }
   }, []);
@@ -103,7 +123,20 @@ export default function App() {
       <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 3 }}><Typography variant="h4">{title}</Typography>
         {view === "recorders" && <Stack direction="row" spacing={1}><Button variant="outlined" startIcon={<UsersIcon />} onClick={() => setBulkUsersOpen(true)}>Konta i uprawnienia</Button><Button variant="contained" startIcon={<AddIcon />} onClick={() => setAddingRecorder(true)}>Dodaj</Button></Stack>}
       </Stack>
-      {loading ? <Box sx={{ textAlign: "center", py: 10 }}><CircularProgress /></Box> : <Content view={view} recorders={recorders} cameras={cameras} names={names} onRefresh={(id) => void action(`/recorders/${id}/refresh`, "Dane rejestratora odświeżone.")} onSync={(id) => void action(`/recorders/${id}/sync`, "Kamery zostały zsynchronizowane.")} onRename={setRenaming} onSnapshot={setSnapshot} onDelete={setDeleteTarget} onUsers={setUsersRecorder} />}
+      {view === "cameras" && <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ mb: 2 }} alignItems={{ sm: "center" }}>
+        <TextField id="filter-recorder" select size="small" label="Rejestrator" value={recorderFilter} sx={{ minWidth: 240 }}
+          onChange={event => setRecorderFilter(event.target.value === "all" ? "all" : Number(event.target.value))}>
+          <MenuItem value="all">Wszystkie rejestratory</MenuItem>
+          {recorders.map(r => <MenuItem key={r.id} value={r.id}>{r.name}</MenuItem>)}
+        </TextField>
+        <TextField id="filter-camera-status" select size="small" label="Status kamery" value={statusFilter} sx={{ minWidth: 165 }}
+          onChange={event => setStatusFilter(event.target.value as CameraStatus | "all")}>
+          <MenuItem value="all">Wszystkie statusy</MenuItem><MenuItem value="online">Online</MenuItem>
+          <MenuItem value="offline">Offline</MenuItem><MenuItem value="unknown">Nieznany</MenuItem>
+        </TextField>
+        <Typography role="status">Liczba kamer: {filteredCameras.length}</Typography>
+      </Stack>}
+      {loading ? <Box sx={{ textAlign: "center", py: 10 }}><CircularProgress /></Box> : <Content view={view} onOpenRecorder={openRecorderCameras} recorders={recorders} cameras={view === "cameras" ? filteredCameras : cameras} names={names} onRefresh={(id) => void action(`/recorders/${id}/refresh`, "Dane rejestratora odświeżone.")} onSync={(id) => void action(`/recorders/${id}/sync`, "Kamery zostały zsynchronizowane.")} onRename={setRenaming} onSnapshot={setSnapshot} onDelete={setDeleteTarget} onUsers={setUsersRecorder} />}
     </Box>
     {renaming && <CameraNameDialog key={renaming.id} camera={renaming} hasNext={!!nextCamera} close={() => setRenaming(null)} saved={(updated, next) => { setCameras(prev => prev.map(c => c.id === updated.id ? updated : c)); setRenaming(next ? nextCamera ?? null : null); }}/>}
     {addingRecorder && <AddRecorderDialog onClose={() => setAddingRecorder(false)} onCreated={() => { setAddingRecorder(false); void load(); }} onError={setError} />}
@@ -115,10 +148,11 @@ export default function App() {
   </Box>;
 }
 
-function Content({ view, recorders, cameras, names, onRefresh, onSync, onSnapshot, onRename, onDelete, onUsers }: { view: View; recorders: Recorder[]; cameras: Camera[]; names: { recorder: Map<number, string> }; onRefresh: (id: number) => void; onSync: (id: number) => void; onSnapshot: (camera: Camera) => void; onRename: (camera: Camera) => void; onDelete: (recorder: Recorder) => void; onUsers: (recorder: Recorder) => void }) {
+function Content({ view, onOpenRecorder, recorders, cameras, names, onRefresh, onSync, onSnapshot, onRename, onDelete, onUsers }: { view: View; onOpenRecorder: (id: number) => void; recorders: Recorder[]; cameras: Camera[]; names: { recorder: Map<number, string> }; onRefresh: (id: number) => void; onSync: (id: number) => void; onSnapshot: (camera: Camera) => void; onRename: (camera: Camera) => void; onDelete: (recorder: Recorder) => void; onUsers: (recorder: Recorder) => void }) {
   if (view === "dashboard") return <Stack direction={{ xs: "column", md: "row" }} spacing={2}>{[["Rejestratory", recorders.length], ["Kamery", cameras.length], ["Rejestratory online", recorders.filter((item) => item.status === "online").length], ["Kamery online", cameras.filter((item) => item.online).length]].map(([label, amount]) => <Paper key={String(label)} sx={{ p: 3, flex: 1 }}><Typography color="text.secondary">{label}</Typography><Typography variant="h3">{amount}</Typography></Paper>)}</Stack>;
-  if (view === "recorders") return <DataTable actions={[5]} values={{2:recorders.map(r => r.status),3:recorders.map(r => r.hdd_free_bytes),4:recorders.map(r => r.temperature_celsius)}} heads={["Nazwa", "Adres", "Status", "HDD", "Temperatura", "Akcje"]} rows={recorders.map((item) => [item.name, `${item.ip}:${item.port}`, statusChip(item.status), `${bytes(item.hdd_free_bytes)} / ${bytes(item.hdd_total_bytes)}`, item.temperature_celsius === null ? "—" : `${item.temperature_celsius} °C`, <Stack key={item.id} direction="row"><IconButton title="Użytkownicy" onClick={() => onUsers(item)}><UsersIcon /></IconButton><IconButton title="Odśwież" onClick={() => onRefresh(item.id)}><RefreshIcon /></IconButton><IconButton title="Synchronizuj kamery" onClick={() => onSync(item.id)}><SyncIcon /></IconButton><IconButton title="Usuń rejestrator" color="error" onClick={() => onDelete(item)}><DeleteIcon /></IconButton></Stack>])} />;
-  return <DataTable actions={[6]} values={{5:cameras.map(c => Number(c.online))}} heads={["Kanał", "Nazwa", "Rejestrator", "Adres IP", "Model", "Status", "Akcje"]} rows={cameras.map((item) => [item.channel, item.display_name || item.name, names.recorder.get(item.recorder_id) || item.recorder_id, item.ip || "—", item.model || "—", statusChip(item.online), <Stack key={item.id} direction="row"><Button size="small" onClick={() => onSnapshot(item)}>Podgląd</Button><Button size="small" onClick={() => onRename(item)}>Zmień nazwę</Button></Stack>])} />;
+  if (view === "recorders") return <DataTable onRowClick={index => onOpenRecorder(recorders[index].id)} actions={[5]} values={{0:recorders.map(r => r.name),2:recorders.map(r => r.status),3:recorders.map(r => r.hdd_free_bytes),4:recorders.map(r => r.temperature_celsius)}} heads={["Nazwa", "Adres", "Status", "HDD", "Temperatura", "Akcje"]} rows={recorders.map((item) => [<Button key={item.id} sx={{textTransform:"none"}} onClick={() => onOpenRecorder(item.id)}>{item.name}</Button>, `${item.ip}:${item.port}`, statusChip(item.status), `${bytes(item.hdd_free_bytes)} / ${bytes(item.hdd_total_bytes)}`, item.temperature_celsius === null ? "—" : `${item.temperature_celsius} °C`, <Stack key={item.id} direction="row"><IconButton title="Użytkownicy" onClick={() => onUsers(item)}><UsersIcon /></IconButton><IconButton title="Odśwież" onClick={() => onRefresh(item.id)}><RefreshIcon /></IconButton><IconButton title="Synchronizuj kamery" onClick={() => onSync(item.id)}><SyncIcon /></IconButton><IconButton title="Usuń rejestrator" color="error" onClick={() => onDelete(item)}><DeleteIcon /></IconButton></Stack>])} />;
+  if (!cameras.length) return <Typography>Brak kamer spełniających wybrane kryteria.</Typography>;
+  return <DataTable actions={[6]} values={{5:cameras.map(cameraStatus)}} heads={["Kanał", "Nazwa", "Rejestrator", "Adres IP", "Model", "Status", "Akcje"]} rows={cameras.map((item) => [item.channel, item.display_name || item.name, names.recorder.get(item.recorder_id) || item.recorder_id, item.ip || "—", item.model || "—", statusChip(cameraStatus(item) === "unknown" ? "nieznany" : cameraStatus(item)), <Stack key={item.id} direction="row"><Button size="small" onClick={() => onSnapshot(item)}>Podgląd</Button><Button size="small" onClick={() => onRename(item)}>Zmień nazwę</Button></Stack>])} />;
 }
 
 
