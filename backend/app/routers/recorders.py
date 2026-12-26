@@ -1,3 +1,5 @@
+from xml.etree import ElementTree
+
 import httpx
 from fastapi import APIRouter, HTTPException, Response
 
@@ -5,7 +7,7 @@ from app.api.deps import DbSession
 from app.models.recorder import Recorder
 from app.schemas.hikvision import CameraSyncRead
 from app.schemas.recorder import RecorderCreate, RecorderRead
-from app.schemas.user import BulkUserCreate, BulkUserCreateResponse, RecorderUserRead, RevealedPassword
+from app.schemas.user import AccountSelection, BulkUserCreate, BulkUserCreateResponse, RecorderUserRead, RevealedPassword
 from app.services.catalog import CatalogService
 from app.services.hikvision import HikvisionService, RecorderNotFoundError
 
@@ -25,8 +27,32 @@ async def create_recorder(payload: RecorderCreate, session: DbSession) -> Record
 
 
 @router.post("/bulk-users", response_model=BulkUserCreateResponse)
-async def create_user_on_all_recorders(payload: BulkUserCreate, session: DbSession) -> BulkUserCreateResponse:
-    return BulkUserCreateResponse(results=await hikvision_service.create_user_on_all(session, payload))
+async def create_user_on_selected_recorders(payload: BulkUserCreate, session: DbSession) -> BulkUserCreateResponse:
+    return await _manage_accounts(session, payload)
+
+
+@router.post("/user-passwords", response_model=BulkUserCreateResponse)
+async def change_passwords(payload: AccountSelection, session: DbSession) -> BulkUserCreateResponse:
+    return await _manage_accounts(session, payload)
+
+
+async def _manage_accounts(session: DbSession, payload: AccountSelection) -> BulkUserCreateResponse:
+    try:
+        return BulkUserCreateResponse(results=await hikvision_service.manage_accounts(session, payload))
+    except RecorderNotFoundError as error:
+        raise HTTPException(404, "Wybrany rejestrator nie istnieje.") from error
+
+
+@router.get("/{recorder_id}/users/{user_id}/permissions")
+async def user_permissions(recorder_id: int, user_id: int, session: DbSession) -> dict:
+    try:
+        recorder = await hikvision_service.get_recorder(session, recorder_id)
+        async with hikvision_service._client(recorder) as client:
+            return await client.permissions(user_id)
+    except RecorderNotFoundError as error:
+        raise HTTPException(404, "Brak rejestratora.") from error
+    except (httpx.HTTPError, ElementTree.ParseError) as error:
+        raise HTTPException(502, "Nie udało się odczytać uprawnień użytkownika.") from error
 
 
 @router.delete("/{recorder_id}", status_code=204)

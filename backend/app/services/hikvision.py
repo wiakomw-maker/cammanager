@@ -3,6 +3,10 @@ from xml.etree import ElementTree
 
 import httpx
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.dialects.postgresql import insert
+from app.hikvision.accounts import AccountOperationError
+from app.schemas.user import AccountSelection
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
@@ -125,19 +129,45 @@ class HikvisionService:
             raise RecorderNotFoundError
         return self._vault.decrypt(credential.password_encrypted)
 
-    async def create_user_on_all(self, session: AsyncSession, payload: BulkUserCreate) -> list[BulkUserResult]:
-        recorders = list(await session.scalars(select(Recorder).order_by(Recorder.id)))
-
-        results: list[BulkUserResult] = []
-        for recorder in recorders:
+    async def manage_accounts(self, session: AsyncSession, payload: AccountSelection) -> list[BulkUserResult]:
+        ids = sorted(payload.recorder_ids)
+        known = set(await session.scalars(select(Recorder.id).where(Recorder.id.in_(ids))))
+        if known != set(ids):
+            raise RecorderNotFoundError
+        results = []
+        role = payload.user_level if isinstance(payload, BulkUserCreate) else None
+        for recorder_id in ids:
+            recorder = await session.scalar(select(Recorder).where(Recorder.id == recorder_id).with_for_update())
+            if recorder is None:
+                raise RecorderNotFoundError
+            name = recorder.name
+            sent = False
             try:
+                encrypted = self._vault.encrypt(payload.password)
                 async with self._client(recorder) as client:
-                    await client.create_user(payload.username, payload.password, payload.user_level)
-                session.add(RecorderUserCredential(recorder_id=recorder.id, username=payload.username, user_level=payload.user_level, password_encrypted=self._vault.encrypt(payload.password)))
-                results.append(BulkUserResult(recorder_id=recorder.id, recorder_name=recorder.name, success=True, detail="User created"))
-            except httpx.HTTPError as error:
-                status = error.response.status_code if isinstance(error, httpx.HTTPStatusError) else None
-                detail = "User already exists" if status == 409 else "Unable to create user"
-                results.append(BulkUserResult(recorder_id=recorder.id, recorder_name=recorder.name, success=False, detail=detail))
-        await session.commit()
+                    level = await client.write_account(payload.username, payload.password, role)
+                sent = True
+                if recorder.username == payload.username:
+                    recorder.password_encrypted = encrypted
+                values = {"user_level": level, "password_encrypted": encrypted}
+                statement = insert(RecorderUserCredential).values(
+                    recorder_id=recorder_id, username=payload.username, **values)
+                await session.execute(statement.on_conflict_do_update(
+                    index_elements=["recorder_id", "username"], set_=values))
+                await session.commit()
+                detail = "Utworzono konto." if role else "Zmieniono hasło."
+                success = True
+            except (AccountOperationError, httpx.HTTPError, ElementTree.ParseError,
+                    ValueError, RuntimeError, SQLAlchemyError) as error:
+                await session.rollback()
+                success = False
+                if sent:
+                    detail = "Zapisano na urządzeniu, ale lokalny zapis poświadczeń nie został potwierdzony."
+                elif isinstance(error, AccountOperationError):
+                    detail = str(error)
+                elif isinstance(error, httpx.HTTPStatusError):
+                    detail = f"ISAPI zwróciło HTTP {error.response.status_code}."
+                else:
+                    detail = "Brak potwierdzenia operacji. Sprawdź konto na urządzeniu przed ponowieniem."
+            results.append(BulkUserResult(recorder_id=recorder_id, recorder_name=name, success=success, detail=detail))
         return results

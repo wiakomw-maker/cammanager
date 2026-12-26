@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import asyncio
+from urllib.parse import quote
+
+from app.hikvision.accounts import AccountFields, AccountOperationError, permission_channels
 from dataclasses import dataclass
 from typing import Any
 from xml.etree import ElementTree
@@ -46,6 +49,7 @@ class HikvisionClient:
     """Small ISAPI client for Hikvision recorders; no vendor abstraction is intentional."""
 
     def __init__(self, connection: HikvisionConnection, *, verify_tls: bool, timeout_seconds: float) -> None:
+        self.connection = connection
         scheme = "https" if connection.https else "http"
         self._base_url = f"{scheme}://{connection.host}:{connection.port}/ISAPI"
         self._client = httpx.AsyncClient(
@@ -66,6 +70,8 @@ class HikvisionClient:
         return ElementTree.fromstring(response.content)
 
     async def _send_xml(self, method: str, path: str, root: ElementTree.Element) -> None:
+        if root.tag.startswith("{"):
+            ElementTree.register_namespace("", root.tag[1:].split("}", 1)[0])
         response = await self._client.request(
             method,
             f"{self._base_url}{path}",
@@ -73,6 +79,9 @@ class HikvisionClient:
             headers={"Content-Type": "application/xml", "Accept": "application/xml"},
         )
         response.raise_for_status()
+        status = ElementTree.fromstring(response.content)
+        if _text(status, "statusCode") != "1":
+            raise AccountOperationError("Rejestrator nie potwierdził zapisu konta.")
 
     async def device_info(self) -> dict[str, str | None]:
         root = await self._get_xml("/System/deviceInfo")
@@ -155,9 +164,37 @@ class HikvisionClient:
                 users.append({"id": _text(element, "id"), "username": username, "level": _text(element, "userLevel")})
         return users
 
-    async def create_user(self, username: str, password: str, user_level: str) -> None:
-        root = ElementTree.Element("User", xmlns="http://www.hikvision.com/ver20/XMLSchema")
-        ElementTree.SubElement(root, "userName").text = username
-        ElementTree.SubElement(root, "password").text = password
-        ElementTree.SubElement(root, "userLevel").text = user_level
-        await self._send_xml("POST", "/Security/users", root)
+    async def permissions(self, user_id: int) -> dict:
+        return permission_channels(await self._get_xml(f"/Security/UserPermission/{user_id}"))
+
+    async def write_account(self, username: str, password: str, role: str | None) -> str:
+        users = await self.users()
+        existing = next((u for u in users if u["username"] == username), None)
+        caps = await self._get_xml("/Security/capabilities?username=" + quote(self.connection.username, safe=""))
+        fields = AccountFields(caps, self.connection.username, self.connection.password)
+        query = "?security=1&iv=" + fields.iv.hex()
+        path = "/Security/users"
+        if role is None:
+            if not existing:
+                raise AccountOperationError("Brak tego użytkownika na rejestratorze.")
+            path += "/" + str(int(existing["id"]))
+            root = await self._get_xml(path)
+            if _text(root, "userName") != username:
+                raise AccountOperationError("Konto zmieniło się podczas operacji.")
+            level = _text(root, "userLevel") or ""
+            method = "PUT"
+        else:
+            if existing:
+                raise AccountOperationError("Konto już istnieje.")
+            root = ElementTree.Element("{http://www.hikvision.com/ver20/XMLSchema}User")
+            level = {"operator": "Operator", "viewer": "Viewer", "user": "Viewer"}[role]
+            method = "POST"
+        ns = root.tag.rpartition("}")[0] + "}" if "}" in root.tag else ""
+        for name, value in {"userName": fields.encode(username), "password": fields.encode(password),
+                            "loginPassword": fields.encode(self.connection.password), "userLevel": level}.items():
+            node = root.find("{*}" + name)
+            if node is None:
+                node = ElementTree.SubElement(root, ns + name)
+            node.text = value
+        await self._send_xml(method, path + query, root)
+        return level

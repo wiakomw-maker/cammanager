@@ -17,3 +17,9 @@ Frontend działa pod http://127.0.0.1:5173, backend pod http://127.0.0.1:8000, a
 ### Logowanie do panelu lokalnego
 
 Uruchom w katalogu projektu `.\scripts\dev.ps1 login`. Skrypt skopiuje do schowka hasło lokalnego konta admin. Wejdź na http://127.0.0.1:5173 i wklej hasło w oknie logowania przeglądarki. Swagger na porcie 8000 może poprosić o te same dane. Konto służy wyłącznie do lokalnego środowiska deweloperskiego. Nginx chroni oba opublikowane porty, a aplikacja i PostgreSQL korzystają z sieci wewnętrznej Compose.
+
+### Konta rejestratorów
+
+W widoku **Rejestratory → Konta i uprawnienia** wybierz nazwę użytkownika, aby pobrać z urządzenia aktualne prawa podglądu i odtwarzania dla każdego kanału. Kolumny lokalne dotyczą obsługi przy rejestratorze, a zdalne połączeń przez sieć. Kanały raportowane przez urządzenie poza katalogiem kamer pozostają widoczne pod numerem.
+
+W zakładkach **Utwórz konto** i **Zmień hasło** podaj login, nowe hasło i zaznacz urządzenia. Panel pokazuje wynik osobno dla każdego rejestratora. Istniejące konto można też wybrać z listy przyciskiem **Zmień hasło**. Udana zmiana hasła konta używanego do integracji aktualizuje również jego zaszyfrowane poświadczenie w bazie panelu. Jeśli urządzenie nie potwierdzi zapisu, sprawdź stan tego konta przed ponowieniem operacji.
