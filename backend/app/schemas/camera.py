@@ -14,6 +14,12 @@ class CameraCreate(BaseModel):
     firmware: str | None = Field(default=None, max_length=255)
 
 
+class CameraOsdRename(BaseModel):
+    name: str = Field(min_length=1, max_length=255)
+    revision: str = Field(pattern=r"^[0-9a-f]{64}$")
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+
 class CameraRename(BaseModel):
     display_name: str | None = Field(max_length=255)
     model_config = ConfigDict(str_strip_whitespace=True)

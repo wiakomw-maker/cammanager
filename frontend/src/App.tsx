@@ -41,6 +41,8 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<"company" | "location" | "recorder" | null>(null);
   const [renaming, setRenaming] = useState<Camera | null>(null);
+  const nextCamera = renaming ? cameras.filter(c => c.recorder_id === renaming.recorder_id && c.channel > renaming.channel)
+    .sort((a,b) => a.channel-b.channel)[0] : undefined;
   const [snapshot, setSnapshot] = useState<Camera | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Recorder | null>(null);
   const [usersRecorder, setUsersRecorder] = useState<Recorder | null>(null);
@@ -93,7 +95,7 @@ export default function App() {
       </Stack>
       {loading ? <Box sx={{ textAlign: "center", py: 10 }}><CircularProgress /></Box> : <Content view={view} companies={companies} locations={locations} recorders={recorders} cameras={cameras} names={names} onRefresh={(id) => void action(`/recorders/${id}/refresh`, "Dane rejestratora odświeżone.")} onSync={(id) => void action(`/recorders/${id}/sync`, "Kamery zostały zsynchronizowane.")} onRename={setRenaming} onSnapshot={setSnapshot} onDelete={setDeleteTarget} onUsers={setUsersRecorder} />}
     </Box>
-    {renaming && <CameraNameDialog camera={renaming} close={() => setRenaming(null)} saved={updated => { setCameras(prev => prev.map(c => c.id === updated.id ? updated : c)); setRenaming(null); }}/>}
+    {renaming && <CameraNameDialog key={renaming.id} camera={renaming} hasNext={!!nextCamera} close={() => setRenaming(null)} saved={(updated, next) => { setCameras(prev => prev.map(c => c.id === updated.id ? updated : c)); setRenaming(next ? nextCamera ?? null : null); }}/>}
     <CreateDialog kind={dialog} companies={companies} locations={locations} onClose={() => setDialog(null)} onCreated={() => { setDialog(null); void load(); }} onError={setError} />
     <Dialog open={snapshot !== null} onClose={() => setSnapshot(null)} maxWidth="md" fullWidth><DialogTitle>Snapshot: {snapshot?.display_name || snapshot?.name}</DialogTitle><DialogContent>{snapshot && <Box component="img" src={snapshotUrl(snapshot.recorder_id, snapshot.id)} alt={`Snapshot ${snapshot.display_name || snapshot.name}`} sx={{ display: "block", width: "100%" }} />}</DialogContent></Dialog>
     <Dialog open={deleteTarget !== null} onClose={() => setDeleteTarget(null)}><DialogTitle>Usunąć rejestrator?</DialogTitle><DialogContent><Typography>Usunięty zostanie „{deleteTarget?.name}” oraz wszystkie przypisane do niego kamery. Tej operacji nie można cofnąć.</Typography></DialogContent><DialogActions><Button onClick={() => setDeleteTarget(null)}>Anuluj</Button><Button color="error" variant="contained" onClick={() => void deleteRecorder()}>Usuń</Button></DialogActions></Dialog>

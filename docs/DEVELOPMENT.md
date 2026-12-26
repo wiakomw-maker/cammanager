@@ -30,4 +30,4 @@ W **Rejestratory → Konta i uprawnienia → Edytuj uprawnienia** wybierz użytk
 
 ### Katalog kamer
 
-Przycisk **Zmień nazwę** w tabeli kamer zapisuje nazwę wyświetlaną w panelu. Kolejna synchronizacja zachowuje tę nazwę. **Przywróć nazwę urządzenia** przywraca wyświetlanie aktualnej nazwy z ISAPI. Kliknięcie nagłówka kolumny danych zmienia kolejność sortowania. Migawki są pobierane na żądanie z rejestratora. Panel obsługuje również urządzenia, które zwracają JPEG przez StreamingProxy.
+Przycisk **Zmień nazwę** w tabeli kamer odczytuje bieżącą nazwę OSD z fizycznej kamery. **Zapisz** aktualizuje nazwę wejścia, włącza wyświetlanie nazwy i odczytuje wynik. **Zapisz i następna** przechodzi do następnego kanału tego samego rejestratora. Po przepięciu urządzenia zsynchronizuj kanały. Jeśli kamera lub jej nazwa zmieni się między otwarciem formularza a zapisem, wczytaj dane ponownie. Dla kamery za rejestratorem panel wymaga dostępu sieciowego do jej API i zgodnych danych logowania. Kliknięcie nagłówka kolumny danych zmienia kolejność sortowania. Migawki są pobierane na żądanie z rejestratora. Panel obsługuje również urządzenia, które zwracają JPEG przez StreamingProxy.

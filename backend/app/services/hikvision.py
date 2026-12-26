@@ -91,6 +91,9 @@ class HikvisionService:
                 session.add(Camera(recorder_id=recorder_id, **data))
                 created += 1
                 continue
+            if any(getattr(camera, key) and data.get(key) and getattr(camera, key) != data[key]
+                   for key in ("ip", "serial")):
+                camera.display_name = None
             for field, value in data.items():
                 setattr(camera, field, value)
             updated += 1
