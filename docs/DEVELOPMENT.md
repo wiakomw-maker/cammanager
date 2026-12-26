@@ -43,3 +43,4 @@ W lokalnym Docker Compose backend odczekuje 60 sekund między cyklami synchroniz
 Rejestratory dodaje się bezpośrednio w zakładce **Rejestratory**. Kamera należy do rejestratora i zachowuje jego identyfikator oraz numer kanału. Migracja 20261226_0006 przenosi historyczne firmy, lokalizacje i powiązania do schematu cam_archive_0006 na potrzeby wycofania migracji. Panel korzysta z publicznego katalogu rejestratorów i kamer.
 
 W zakładce **Kamery** filtry **Rejestrator** i **Status kamery** działają łącznie. Kliknięcie komórki danych w wierszu rejestratora otwiera jego kamery ze wszystkimi statusami. Przyciski w kolumnie **Akcje** wykonują swoje operacje w widoku rejestratorów.
+W tabeli rejestratorów kliknięcie liczby w kolumnie **Kamery offline** lub **Kamery online** otwiera kamery danego rejestratora z odpowiednim filtrem statusu. Kamery o nieznanym statusie są widoczne na pełnej liście.
