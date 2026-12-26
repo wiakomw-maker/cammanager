@@ -47,3 +47,4 @@ W tabeli rejestratorów kliknięcie liczby w kolumnie **Kamery offline** lub **K
 Na pulpicie kafelki **Kamery online** i **Kamery offline** otwierają odpowiednią listę ze wszystkich rejestratorów. Kafelek online jest zielony. Kafelek i liczniki offline są czerwone przy wartości większej od zera, a przy zerze mają neutralny kolor.
 Kafelki **Rejestratory online** i **Rejestratory offline** otwierają listę rejestratorów z odpowiednim filtrem. Kafelek online jest zielony, a offline staje się czerwony, gdy co najmniej jeden rejestrator ma status offline.
 Kafelki **Rejestratory** i **Kamery** na pulpicie otwierają pełną listę urządzeń danego typu i zerują wcześniejsze filtry tej listy.
+W **Użytkownicy → Konta i uprawnienia** wybierz nazwę użytkownika, aby zobaczyć rejestratory z tym kontem oraz uprawnienia do kamer. Filtr rejestratora zawęża wyniki. Odznacz **Tylko kanały z potwierdzonym dostępem**, aby wyświetlić również odmowy i brak danych.
