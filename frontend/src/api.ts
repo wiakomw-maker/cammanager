@@ -7,7 +7,7 @@ export type Recorder = {
   hdd_total_bytes: number | null; hdd_free_bytes: number | null; temperature_celsius: number | null;
 };
 export type Camera = {
-  id: number; recorder_id: number; channel: number; name: string; model: string | null;
+  id: number; recorder_id: number; channel: number; name: string; display_name: string | null; model: string | null;
   serial: string | null; ip: string | null; mac: string | null; firmware: string | null;
   online: boolean; last_snapshot: string | null; status: string | null;
 };

@@ -14,7 +14,13 @@ class CameraCreate(BaseModel):
     firmware: str | None = Field(default=None, max_length=255)
 
 
+class CameraRename(BaseModel):
+    display_name: str | None = Field(max_length=255)
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+
 class CameraRead(CameraCreate):
+    display_name: str | None
     id: int
     online: bool
     last_snapshot: datetime | None

@@ -1,3 +1,5 @@
+import DataTable from "./DataTable";
+import CameraNameDialog from "./CameraNameDialog";
 import AccountManager from "./AccountManager";
 import AddIcon from "@mui/icons-material/Add";
 import CamerasIcon from "@mui/icons-material/Videocam";
@@ -12,7 +14,7 @@ import UsersIcon from "@mui/icons-material/People";
 import {
   Alert, AppBar, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent,
   DialogTitle, Drawer, IconButton, List, ListItemButton, ListItemIcon, ListItemText, MenuItem,
-  Paper, Snackbar, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Toolbar,
+  Paper, Snackbar, Stack, TextField, Toolbar,
   Typography,
 } from "@mui/material";
 import { FormEvent, ReactNode, useCallback, useEffect, useMemo, useState } from "react";
@@ -38,6 +40,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<"company" | "location" | "recorder" | null>(null);
+  const [renaming, setRenaming] = useState<Camera | null>(null);
   const [snapshot, setSnapshot] = useState<Camera | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Recorder | null>(null);
   const [usersRecorder, setUsersRecorder] = useState<Recorder | null>(null);
@@ -88,10 +91,11 @@ export default function App() {
       <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 3 }}><Typography variant="h4">{title}</Typography>
         {view === "recorders" ? <Stack direction="row" spacing={1}><Button variant="outlined" startIcon={<UsersIcon />} onClick={() => setBulkUsersOpen(true)}>Konta i uprawnienia</Button><Button variant="contained" startIcon={<AddIcon />} onClick={() => setDialog("recorder")}>Dodaj</Button></Stack> : view !== "dashboard" && view !== "cameras" && <Button variant="contained" startIcon={<AddIcon />} onClick={() => setDialog(view.slice(0, -1) as "company" | "location")}>Dodaj</Button>}
       </Stack>
-      {loading ? <Box sx={{ textAlign: "center", py: 10 }}><CircularProgress /></Box> : <Content view={view} companies={companies} locations={locations} recorders={recorders} cameras={cameras} names={names} onRefresh={(id) => void action(`/recorders/${id}/refresh`, "Dane rejestratora odświeżone.")} onSync={(id) => void action(`/recorders/${id}/sync`, "Kamery zostały zsynchronizowane.")} onSnapshot={setSnapshot} onDelete={setDeleteTarget} onUsers={setUsersRecorder} />}
+      {loading ? <Box sx={{ textAlign: "center", py: 10 }}><CircularProgress /></Box> : <Content view={view} companies={companies} locations={locations} recorders={recorders} cameras={cameras} names={names} onRefresh={(id) => void action(`/recorders/${id}/refresh`, "Dane rejestratora odświeżone.")} onSync={(id) => void action(`/recorders/${id}/sync`, "Kamery zostały zsynchronizowane.")} onRename={setRenaming} onSnapshot={setSnapshot} onDelete={setDeleteTarget} onUsers={setUsersRecorder} />}
     </Box>
+    {renaming && <CameraNameDialog camera={renaming} close={() => setRenaming(null)} saved={updated => { setCameras(prev => prev.map(c => c.id === updated.id ? updated : c)); setRenaming(null); }}/>}
     <CreateDialog kind={dialog} companies={companies} locations={locations} onClose={() => setDialog(null)} onCreated={() => { setDialog(null); void load(); }} onError={setError} />
-    <Dialog open={snapshot !== null} onClose={() => setSnapshot(null)} maxWidth="md" fullWidth><DialogTitle>Snapshot: {snapshot?.name}</DialogTitle><DialogContent>{snapshot && <Box component="img" src={snapshotUrl(snapshot.recorder_id, snapshot.id)} alt={`Snapshot ${snapshot.name}`} sx={{ display: "block", width: "100%" }} />}</DialogContent></Dialog>
+    <Dialog open={snapshot !== null} onClose={() => setSnapshot(null)} maxWidth="md" fullWidth><DialogTitle>Snapshot: {snapshot?.display_name || snapshot?.name}</DialogTitle><DialogContent>{snapshot && <Box component="img" src={snapshotUrl(snapshot.recorder_id, snapshot.id)} alt={`Snapshot ${snapshot.display_name || snapshot.name}`} sx={{ display: "block", width: "100%" }} />}</DialogContent></Dialog>
     <Dialog open={deleteTarget !== null} onClose={() => setDeleteTarget(null)}><DialogTitle>Usunąć rejestrator?</DialogTitle><DialogContent><Typography>Usunięty zostanie „{deleteTarget?.name}” oraz wszystkie przypisane do niego kamery. Tej operacji nie można cofnąć.</Typography></DialogContent><DialogActions><Button onClick={() => setDeleteTarget(null)}>Anuluj</Button><Button color="error" variant="contained" onClick={() => void deleteRecorder()}>Usuń</Button></DialogActions></Dialog>
     <UsersDialog recorder={usersRecorder} onClose={() => setUsersRecorder(null)} onError={setError} />
     {bulkUsersOpen && <AccountManager recorders={recorders} cameras={cameras} onClose={() => setBulkUsersOpen(false)} />}
@@ -99,15 +103,15 @@ export default function App() {
   </Box>;
 }
 
-function Content({ view, companies, locations, recorders, cameras, names, onRefresh, onSync, onSnapshot, onDelete, onUsers }: { view: View; companies: Company[]; locations: Location[]; recorders: Recorder[]; cameras: Camera[]; names: { company: Map<number, string>; location: Map<number, string>; recorder: Map<number, string> }; onRefresh: (id: number) => void; onSync: (id: number) => void; onSnapshot: (camera: Camera) => void; onDelete: (recorder: Recorder) => void; onUsers: (recorder: Recorder) => void }) {
+function Content({ view, companies, locations, recorders, cameras, names, onRefresh, onSync, onSnapshot, onRename, onDelete, onUsers }: { view: View; companies: Company[]; locations: Location[]; recorders: Recorder[]; cameras: Camera[]; names: { company: Map<number, string>; location: Map<number, string>; recorder: Map<number, string> }; onRefresh: (id: number) => void; onSync: (id: number) => void; onSnapshot: (camera: Camera) => void; onRename: (camera: Camera) => void; onDelete: (recorder: Recorder) => void; onUsers: (recorder: Recorder) => void }) {
   if (view === "dashboard") return <Stack direction={{ xs: "column", md: "row" }} spacing={2}>{[["Firmy", companies.length], ["Lokalizacje", locations.length], ["Rejestratory online", recorders.filter((item) => item.status === "online").length], ["Kamery online", cameras.filter((item) => item.online).length]].map(([label, amount]) => <Paper key={String(label)} sx={{ p: 3, flex: 1 }}><Typography color="text.secondary">{label}</Typography><Typography variant="h3">{amount}</Typography></Paper>)}</Stack>;
-  if (view === "companies") return <DataTable heads={["Nazwa", "NIP", "Utworzono"]} rows={companies.map((item) => [item.name, item.nip || "—", new Date(item.created_at).toLocaleString("pl-PL")])} />;
+  if (view === "companies") return <DataTable values={{2: companies.map(c => Date.parse(c.created_at))}} heads={["Nazwa", "NIP", "Utworzono"]} rows={companies.map((item) => [item.name, item.nip || "—", new Date(item.created_at).toLocaleString("pl-PL")])} />;
   if (view === "locations") return <DataTable heads={["Nazwa", "Firma", "Adres", "Miasto"]} rows={locations.map((item) => [item.name, names.company.get(item.company_id) || item.company_id, item.address || "—", item.city || "—"])} />;
-  if (view === "recorders") return <DataTable heads={["Nazwa", "Lokalizacja", "Adres", "Status", "HDD", "Temperatura", "Akcje"]} rows={recorders.map((item) => [item.name, names.location.get(item.location_id) || item.location_id, `${item.ip}:${item.port}`, statusChip(item.status), `${bytes(item.hdd_free_bytes)} / ${bytes(item.hdd_total_bytes)}`, item.temperature_celsius === null ? "—" : `${item.temperature_celsius} °C`, <Stack key={item.id} direction="row"><IconButton title="Użytkownicy" onClick={() => onUsers(item)}><UsersIcon /></IconButton><IconButton title="Odśwież" onClick={() => onRefresh(item.id)}><RefreshIcon /></IconButton><IconButton title="Synchronizuj kamery" onClick={() => onSync(item.id)}><SyncIcon /></IconButton><IconButton title="Usuń rejestrator" color="error" onClick={() => onDelete(item)}><DeleteIcon /></IconButton></Stack>])} />;
-  return <DataTable heads={["Kanał", "Nazwa", "Rejestrator", "Adres IP", "Model", "Status", "Snapshot"]} rows={cameras.map((item) => [item.channel, item.name, names.recorder.get(item.recorder_id) || item.recorder_id, item.ip || "—", item.model || "—", statusChip(item.online), <Button key={item.id} size="small" onClick={() => onSnapshot(item)}>Podgląd</Button>])} />;
+  if (view === "recorders") return <DataTable actions={[6]} values={{3:recorders.map(r => r.status),4:recorders.map(r => r.hdd_free_bytes),5:recorders.map(r => r.temperature_celsius)}} heads={["Nazwa", "Lokalizacja", "Adres", "Status", "HDD", "Temperatura", "Akcje"]} rows={recorders.map((item) => [item.name, names.location.get(item.location_id) || item.location_id, `${item.ip}:${item.port}`, statusChip(item.status), `${bytes(item.hdd_free_bytes)} / ${bytes(item.hdd_total_bytes)}`, item.temperature_celsius === null ? "—" : `${item.temperature_celsius} °C`, <Stack key={item.id} direction="row"><IconButton title="Użytkownicy" onClick={() => onUsers(item)}><UsersIcon /></IconButton><IconButton title="Odśwież" onClick={() => onRefresh(item.id)}><RefreshIcon /></IconButton><IconButton title="Synchronizuj kamery" onClick={() => onSync(item.id)}><SyncIcon /></IconButton><IconButton title="Usuń rejestrator" color="error" onClick={() => onDelete(item)}><DeleteIcon /></IconButton></Stack>])} />;
+  return <DataTable actions={[6]} values={{5:cameras.map(c => Number(c.online))}} heads={["Kanał", "Nazwa", "Rejestrator", "Adres IP", "Model", "Status", "Akcje"]} rows={cameras.map((item) => [item.channel, item.display_name || item.name, names.recorder.get(item.recorder_id) || item.recorder_id, item.ip || "—", item.model || "—", statusChip(item.online), <Stack key={item.id} direction="row"><Button size="small" onClick={() => onSnapshot(item)}>Podgląd</Button><Button size="small" onClick={() => onRename(item)}>Zmień nazwę</Button></Stack>])} />;
 }
 
-function DataTable({ heads, rows }: { heads: string[]; rows: ReactNode[][] }) { return <Paper sx={{ overflowX: "auto" }}><Table><TableHead><TableRow>{heads.map((head) => <TableCell key={head}>{head}</TableCell>)}</TableRow></TableHead><TableBody>{rows.map((row, index) => <TableRow key={index}>{row.map((cell, cellIndex) => <TableCell key={cellIndex}>{cell}</TableCell>)}</TableRow>)}</TableBody></Table></Paper>; }
+
 
 type RecorderUser = { id: string | null; username: string; level: string | null; has_stored_password: boolean };
 
@@ -128,7 +132,7 @@ function UsersDialog({ recorder, onClose, onError }: { recorder: Recorder | null
       <DialogTitle>Użytkownicy: {recorder?.name}</DialogTitle>
       <DialogContent><Stack spacing={2}>
         {revealed && <Alert severity="warning">Hasło: {revealed}</Alert>}
-        {loading ? <Box sx={{ textAlign: "center", py: 3 }}><CircularProgress /></Box> : <DataTable heads={["ID", "Nazwa użytkownika", "Rola", "Hasło"]} rows={rows} />}
+        {loading ? <Box sx={{ textAlign: "center", py: 3 }}><CircularProgress /></Box> : <DataTable actions={[3]} heads={["ID", "Nazwa użytkownika", "Rola", "Hasło"]} rows={rows} />}
       </Stack></DialogContent>
       <DialogActions><Button onClick={onClose}>Zamknij</Button></DialogActions>
     </Dialog>

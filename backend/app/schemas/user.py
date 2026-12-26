@@ -1,6 +1,12 @@
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictBool
+
+
+class ChannelAccessEdit(BaseModel):
+    username: str = Field(min_length=1, max_length=64)
+    revision: str = Field(pattern=r"^[0-9a-f]{64}$")
+    changes: dict[int, dict[Literal["preview", "playBack"], StrictBool]] = Field(min_length=1, max_length=512)
 
 
 class RecorderUserRead(BaseModel):

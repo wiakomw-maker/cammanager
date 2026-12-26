@@ -1,4 +1,8 @@
 from xml.etree import ElementTree
+from typing import Literal
+from sqlalchemy import select
+from app.hikvision.accounts import AccountOperationError
+from app.schemas.user import ChannelAccessEdit
 
 import httpx
 from fastapi import APIRouter, HTTPException, Response
@@ -53,6 +57,32 @@ async def user_permissions(recorder_id: int, user_id: int, session: DbSession) -
         raise HTTPException(404, "Brak rejestratora.") from error
     except (httpx.HTTPError, ElementTree.ParseError) as error:
         raise HTTPException(502, "Nie udało się odczytać uprawnień użytkownika.") from error
+
+
+@router.get("/{recorder_id}/users/{user_id}/access/{scope}")
+async def read_access(recorder_id: int, user_id: int, scope: Literal["local", "remote"],
+                      username: str, session: DbSession):
+    return await _channel_access(session, recorder_id, user_id, scope, username)
+
+
+@router.patch("/{recorder_id}/users/{user_id}/access/{scope}")
+async def edit_access(recorder_id: int, user_id: int, scope: Literal["local", "remote"],
+                      payload: ChannelAccessEdit, session: DbSession):
+    return await _channel_access(session, recorder_id, user_id, scope, payload.username, payload)
+
+
+async def _channel_access(session, recorder_id, user_id, scope, username, payload=None):
+    query = select(Recorder).where(Recorder.id == recorder_id)
+    recorder = await session.scalar(query.with_for_update() if payload else query)
+    if recorder is None:
+        raise HTTPException(404, "Brak rejestratora.")
+    try:
+        async with hikvision_service._client(recorder) as client:
+            return await client.channel_access(user_id, scope, username, payload)
+    except AccountOperationError as error:
+        raise HTTPException(409, str(error)) from error
+    except (httpx.HTTPError, ElementTree.ParseError, ValueError, TypeError) as error:
+        raise HTTPException(502, "Brak potwierdzenia urządzenia. Wczytaj aktualne prawa.") from error
 
 
 @router.delete("/{recorder_id}", status_code=204)
@@ -111,4 +141,4 @@ async def get_camera_snapshot(recorder_id: int, camera_id: int, session: DbSessi
         raise HTTPException(status_code=404, detail="Camera or recorder not found") from error
     except httpx.HTTPError as error:
         raise HTTPException(status_code=502, detail="Unable to fetch Hikvision snapshot") from error
-    return Response(content=content, media_type=media_type)
+    return Response(content=content, media_type=media_type, headers={"Cache-Control": "no-store"})

@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 from urllib.parse import quote
 
+from app.hikvision.channel_access import snapshot as access_snapshot, apply_changes
 from app.hikvision.accounts import AccountFields, AccountOperationError, permission_channels
 from dataclasses import dataclass
 from typing import Any
@@ -110,7 +111,17 @@ class HikvisionClient:
         return None
 
     async def input_channels(self) -> list[dict[str, Any]]:
-        root = await self._get_xml("/ContentMgmt/InputProxy/channels")
+        direct_camera = False
+        try:
+            root = await self._get_xml("/ContentMgmt/InputProxy/channels")
+        except httpx.HTTPStatusError as error:
+            if error.response.status_code not in (403, 404, 405, 501):
+                raise
+            device = await self._get_xml("/System/deviceInfo")
+            if _text(device, "deviceType") != "IPCamera":
+                raise
+            root = await self._get_xml("/System/Video/inputs/channels")
+            direct_camera = True
         channels: list[dict[str, Any]] = []
         for element in root.iter():
             if _tag_name(element) not in {"InputProxyChannel", "VideoInputChannel"}:
@@ -131,6 +142,13 @@ class HikvisionClient:
                     "status": "unknown",
                 }
             )
+        if direct_camera:
+            for channel in channels:
+                channel.update(ip=self.connection.host, model=_text(device, "model"),
+                               serial=_text(device, "serialNumber"), firmware=_text(device, "firmwareVersion"))
+                if len(channels) == 1:
+                    channel.update(online=True, status="online")
+            return channels
         results = await asyncio.gather(
             *(self.input_channel_status(channel["channel"]) for channel in channels),
             return_exceptions=True,
@@ -149,9 +167,13 @@ class HikvisionClient:
 
     async def snapshot(self, channel: int) -> tuple[bytes, str]:
         stream_channel = channel * 100 + 1
-        response = await self._client.get(f"{self._base_url}/Streaming/channels/{stream_channel}/picture")
-        response.raise_for_status()
-        return response.content, response.headers.get("content-type", "image/jpeg")
+        for route in ("Streaming", "ContentMgmt/StreamingProxy"):
+            response = await self._client.get(f"{self._base_url}/{route}/channels/{stream_channel}/picture")
+            if response.is_success and response.content.startswith(b"\xff\xd8\xff"):
+                return response.content, "image/jpeg"
+            if response.status_code in (401, 429):
+                response.raise_for_status()
+        raise httpx.ProtocolError("Recorder did not return a JPEG snapshot.")
 
     async def users(self) -> list[dict[str, str | None]]:
         root = await self._get_xml("/Security/users")
@@ -166,6 +188,24 @@ class HikvisionClient:
 
     async def permissions(self, user_id: int) -> dict:
         return permission_channels(await self._get_xml(f"/Security/UserPermission/{user_id}"))
+
+    async def channel_access(self, user_id, scope, username, edit=None):
+        path = f"/Security/UserPermission/{user_id}/{scope}Permission"
+        user = await self._get_xml(f"/Security/users/{user_id}")
+        if _text(user, "userName") != username:
+            raise AccountOperationError("Zmieniono konto przypisane do tego identyfikatora.")
+        document = await self._get_xml(path)
+        if edit is None:
+            return access_snapshot(document, scope)
+        if (_text(user, "userLevel") or "").lower() in {"admin", "administrator"}:
+            raise AccountOperationError("Uprawnienia administratora są stałe.")
+        expected = apply_changes(document, scope, edit.revision, edit.changes)
+        if expected["revision"] != edit.revision:
+            await self._send_xml("PUT", path, document)
+        actual = access_snapshot(await self._get_xml(path), scope)
+        if expected != actual:
+            raise AccountOperationError("Odczyt po zapisie różni się od żądanych praw. Wczytaj ponownie.")
+        return actual
 
     async def write_account(self, username: str, password: str, role: str | None) -> str:
         users = await self.users()

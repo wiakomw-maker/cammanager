@@ -1,5 +1,7 @@
+import DataTable from "./DataTable";
+import PermissionEditor from "./PermissionEditor";
 import { useEffect, useState, FormEvent } from "react";
-import { Alert, Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, MenuItem, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from "@mui/material";
+import { Alert, Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, MenuItem, Stack, TextField, Typography } from "@mui/material";
 import { api, Camera, Recorder } from "./api";
 
 type Rights = { preview: boolean | null; playBack: boolean | null };
@@ -7,7 +9,7 @@ type Scope = Rights & { channels: Record<number, Rights> };
 type Permissions = { local: Scope; remote: Scope };
 type User = { id: string; username: string; level: string };
 type Result = { recorder_id: number; recorder_name: string; success: boolean; detail: string };
-type Mode = "audit" | "create" | "password";
+type Mode = "audit" | "create" | "password" | "edit";
 
 function access(global: boolean | null, channel?: boolean | null) {
   if (global === false || channel === false) return "Nie";
@@ -25,16 +27,12 @@ function CameraAccess({ recorder, user, cameras }: { recorder: Recorder; user: U
   }, [recorder.id, user.id]);
   if (error) return <Alert severity="warning">Rejestrator nie zwrócił uprawnień.</Alert>;
   if (!rights) return <Typography>Wczytywanie uprawnień…</Typography>;
-  const names = new Map(cameras.filter(c => c.recorder_id === recorder.id).map(c => [c.channel, c.name]));
+  const names = new Map(cameras.filter(c => c.recorder_id === recorder.id).map(c => [c.channel, c.display_name || c.name]));
   const numbers = new Set([...names.keys(), ...Object.keys(rights.local.channels).map(Number), ...Object.keys(rights.remote.channels).map(Number)]);
-  return <Box sx={{ overflowX: "auto" }}><Table size="small">
-    <TableHead><TableRow>{["Kanał", "Kamera", "Podgląd zdalny", "Nagrania zdalnie", "Podgląd lokalny", "Nagrania lokalnie"].map(label => <TableCell key={label}>{label}</TableCell>)}</TableRow></TableHead>
-    <TableBody>{[...numbers].sort((a,b) => a-b).map(n => <TableRow key={n}>
-      <TableCell>{n}</TableCell><TableCell>{names.get(n) || "Poza katalogiem kamer"}</TableCell>
-      {(["remote","local"] as const).flatMap(scope => (["preview","playBack"] as const).map(field =>
-        <TableCell key={scope + field}>{access(rights[scope][field], rights[scope].channels[n]?.[field])}</TableCell>))}
-    </TableRow>)}</TableBody>
-  </Table></Box>;
+  return <DataTable heads={["Kanał", "Kamera", "Podgląd zdalny", "Nagrania zdalnie", "Podgląd lokalny", "Nagrania lokalnie"]}
+    rows={[...numbers].sort((a,b) => a-b).map(n => [n, names.get(n) || "Poza katalogiem kamer",
+      ...(["remote","local"] as const).flatMap(scope => (["preview","playBack"] as const).map(field =>
+        access(rights[scope][field], rights[scope].channels[n]?.[field])))])}/>;
 }
 
 function RecorderAccounts({ recorder, cameras, rotate }: { recorder: Recorder; cameras: Camera[]; rotate: (name: string) => void }) {
@@ -82,9 +80,9 @@ export default function AccountManager({ recorders, cameras, onClose }: { record
   }
   return <Dialog open onClose={busy ? undefined : onClose} fullWidth maxWidth="md">
     <DialogTitle>Użytkownicy rejestratorów</DialogTitle><DialogContent><Stack spacing={2} sx={{ pt: 1 }}>
-      <Stack direction="row" spacing={1}>{([["audit","Konta i uprawnienia"],["create","Utwórz konto"],["password","Zmień hasło"]] as const).map(([v,label]) =>
+      <Stack direction="row" spacing={1}>{([["audit","Konta i uprawnienia"],["edit","Edytuj uprawnienia"],["create","Utwórz konto"],["password","Zmień hasło"]] as const).map(([v,label]) =>
         <Button key={v} disabled={busy} variant={v === mode ? "contained" : "outlined"} onClick={() => changeMode(v)}>{label}</Button>)}</Stack>
-      {mode === "audit" ? recorders.map(r => <RecorderAccounts key={r.id} recorder={r} cameras={cameras} rotate={name => {
+      {mode === "edit" ? <PermissionEditor {...{recorders, cameras, busy, setBusy}}/> : mode === "audit" ? recorders.map(r => <RecorderAccounts key={r.id} recorder={r} cameras={cameras} rotate={name => {
         changeMode("password"); setUsername(name); setIds([r.id]);
       }}/>) : <Stack component="form" spacing={2} onSubmit={submit}>
         <TextField required label="Nazwa użytkownika" value={username} disabled={busy} onChange={e => setUsername(e.target.value)}

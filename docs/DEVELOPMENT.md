@@ -23,3 +23,11 @@ Uruchom w katalogu projektu `.\scripts\dev.ps1 login`. Skrypt skopiuje do schowk
 W widoku **Rejestratory → Konta i uprawnienia** wybierz nazwę użytkownika, aby pobrać z urządzenia aktualne prawa podglądu i odtwarzania dla każdego kanału. Kolumny lokalne dotyczą obsługi przy rejestratorze, a zdalne połączeń przez sieć. Kanały raportowane przez urządzenie poza katalogiem kamer pozostają widoczne pod numerem.
 
 W zakładkach **Utwórz konto** i **Zmień hasło** podaj login, nowe hasło i zaznacz urządzenia. Panel pokazuje wynik osobno dla każdego rejestratora. Istniejące konto można też wybrać z listy przyciskiem **Zmień hasło**. Udana zmiana hasła konta używanego do integracji aktualizuje również jego zaszyfrowane poświadczenie w bazie panelu. Jeśli urządzenie nie potwierdzi zapisu, sprawdź stan tego konta przed ponowieniem operacji.
+
+### Edycja dostępu do kamer
+
+W **Rejestratory → Konta i uprawnienia → Edytuj uprawnienia** wybierz użytkownika, dostęp zdalny lub lokalny oraz urządzenia. Panel odczyta bieżące prawa osobno dla każdego rejestratora. Zaznacz lub odznacz podgląd i odtwarzanie przy konkretnych kanałach. Kliknij **Podsumuj zmiany**, sprawdź listę nadań i odebrań, a następnie zapisz. Wynik przy każdym urządzeniu pochodzi z ponownego odczytu. Po konflikcie lub niepotwierdzonym zapisie użyj przycisku **Wczytaj ponownie**.
+
+### Katalog kamer
+
+Przycisk **Zmień nazwę** w tabeli kamer zapisuje nazwę wyświetlaną w panelu. Kolejna synchronizacja zachowuje tę nazwę. **Przywróć nazwę urządzenia** przywraca wyświetlanie aktualnej nazwy z ISAPI. Kliknięcie nagłówka kolumny danych zmienia kolejność sortowania. Migawki są pobierane na żądanie z rejestratora. Panel obsługuje również urządzenia, które zwracają JPEG przez StreamingProxy.
