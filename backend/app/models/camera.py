@@ -13,6 +13,7 @@ class Camera(Base):
     recorder_id: Mapped[int] = mapped_column(ForeignKey("recorders.id"), nullable=False, index=True)
     channel: Mapped[int] = mapped_column(Integer, nullable=False)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
+    display_name: Mapped[str | None] = mapped_column(String(255))
     model: Mapped[str | None] = mapped_column(String(255))
     serial: Mapped[str | None] = mapped_column(String(255))
     ip: Mapped[str | None] = mapped_column(String(45))

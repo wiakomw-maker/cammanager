@@ -1,6 +1,10 @@
 # CAM Manager
 
-CAM Manager is a Hikvision-only device management application. Sprint 1 provides FastAPI and PostgreSQL foundations with management APIs for companies, locations, recorders, and cameras.
+CAM Manager is a Hikvision-only device management application. Sprint 1 provides FastAPI and PostgreSQL foundations with management APIs for recorders and cameras in a single organization.
+
+## Local development on Windows
+
+Use the [local development guide](docs/DEVELOPMENT.md) for the isolated Docker Desktop environment, hot reload and smoke tests.
 
 ## Start
 
@@ -16,8 +20,6 @@ The web panel is available at `http://localhost` after `docker compose up --buil
 
 ## API
 
-- `GET`, `POST` `/companies`
-- `GET`, `POST` `/locations`
 - `GET`, `POST` `/recorders`
 - `GET`, `POST` `/cameras`
 
@@ -33,4 +35,4 @@ Most Hikvision devices use Digest Authentication. Self-signed certificates are a
 
 ## Web panel
 
-The React panel provides views for companies, locations, recorders and cameras. It can add the first three resource types, refresh recorder diagnostics, synchronize Hikvision channels and display camera snapshots.
+The React panel provides views for recorders and cameras. It can add recorders directly, refresh recorder diagnostics, synchronize Hikvision channels and display camera snapshots.

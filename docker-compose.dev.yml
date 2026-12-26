@@ -1,0 +1,71 @@
+name: cam-manager-dev
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: cam_dev
+      POSTGRES_USER: cam_dev
+      POSTGRES_PASSWORD: ${CAM_DEV_DB_PASSWORD:?Run scripts/dev.ps1 first}
+    volumes:
+      - postgres_dev:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "cam_dev", "-d", "cam_dev"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  backend:
+    build:
+      context: ./backend
+      dockerfile: ../docker/backend.Dockerfile
+    environment:
+      DATABASE_URL: postgresql+asyncpg://cam_dev:${CAM_DEV_DB_PASSWORD:?Missing local password}@db:5432/cam_dev
+      CREDENTIALS_ENCRYPTION_KEY: ${CAM_DEV_KEY:?Missing local key}
+      CAMERA_SYNC_INTERVAL_SECONDS: 60
+      WATCHFILES_FORCE_POLLING: "true"
+    volumes:
+      - ./backend/app:/app/app:ro
+      - ./backend/alembic:/app/alembic:ro
+      - ./backend/alembic.ini:/app/alembic.ini:ro
+    command: ["sh", "-ec", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir /app/app"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2).close()"]
+      interval: 3s
+      timeout: 4s
+      retries: 30
+    depends_on:
+      db:
+        condition: service_healthy
+  frontend:
+    build:
+      context: ./frontend
+      target: development
+    environment:
+      CAM_DEV_PROXY: http://backend:8000
+    command: ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--strictPort"]
+    volumes:
+      - ./frontend/src:/app/src:ro
+      - ./frontend/index.html:/app/index.html:ro
+      - ./frontend/vite.config.ts:/app/vite.config.ts:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5173/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 3s
+      timeout: 4s
+      retries: 30
+  gateway:
+    image: nginx:stable-alpine
+    ports:
+      - "127.0.0.1:5173:5173"
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./docker/dev-nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./.dev.htpasswd:/etc/nginx/panel.htpasswd:ro
+    depends_on:
+      frontend:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+volumes:
+  postgres_dev:
