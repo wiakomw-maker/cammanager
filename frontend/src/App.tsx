@@ -10,7 +10,7 @@ import SyncIcon from "@mui/icons-material/Sync";
 import DeleteIcon from "@mui/icons-material/Delete";
 import UsersIcon from "@mui/icons-material/People";
 import {
-  Alert, AppBar, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent,
+  Alert, AppBar, Box, Button, ButtonBase, Chip, CircularProgress, Dialog, DialogActions, DialogContent,
   DialogTitle, Drawer, IconButton, List, ListItemButton, ListItemIcon, ListItemText, MenuItem,
   Paper, Snackbar, Stack, TextField, Toolbar,
   Typography,
@@ -32,7 +32,7 @@ const drawerWidth = 244;
 const statusChip = (value: string | null | boolean) => {
   const online = value === "online" || value === true;
   const label = online ? "online" : value === false || value === "offline" ? "offline" : value || "nieznany";
-  return <Chip size="small" color={online ? "success" : "default"} label={label} />;
+  return <Chip size="small" color={online ? "success" : label === "offline" ? "error" : "default"} label={label} />;
 };
 const bytes = (value: number | null) => value === null ? "—" : `${(value / 1024 ** 3).toFixed(1)} GB`;
 
@@ -46,7 +46,7 @@ export default function App() {
     (recorderFilter === "all" || camera.recorder_id === recorderFilter) &&
     (statusFilter === "all" || cameraStatus(camera) === statusFilter));
 
-  function openRecorderCameras(id: number, status: CameraStatus | "all" = "all") {
+  function openCameras(id: number | "all", status: CameraStatus | "all" = "all") {
     setRecorderFilter(id);
     setStatusFilter(status);
     setView("cameras");
@@ -136,7 +136,7 @@ export default function App() {
         </TextField>
         <Typography role="status">Liczba kamer: {filteredCameras.length}</Typography>
       </Stack>}
-      {loading ? <Box sx={{ textAlign: "center", py: 10 }}><CircularProgress /></Box> : <Content view={view} onOpenRecorder={openRecorderCameras} recorders={recorders} cameras={view === "cameras" ? filteredCameras : cameras} names={names} onRefresh={(id) => void action(`/recorders/${id}/refresh`, "Dane rejestratora odświeżone.")} onSync={(id) => void action(`/recorders/${id}/sync`, "Kamery zostały zsynchronizowane.")} onRename={setRenaming} onSnapshot={setSnapshot} onDelete={setDeleteTarget} onUsers={setUsersRecorder} />}
+      {loading ? <Box sx={{ textAlign: "center", py: 10 }}><CircularProgress /></Box> : <Content view={view} onOpenCameras={openCameras} recorders={recorders} cameras={view === "cameras" ? filteredCameras : cameras} names={names} onRefresh={(id) => void action(`/recorders/${id}/refresh`, "Dane rejestratora odświeżone.")} onSync={(id) => void action(`/recorders/${id}/sync`, "Kamery zostały zsynchronizowane.")} onRename={setRenaming} onSnapshot={setSnapshot} onDelete={setDeleteTarget} onUsers={setUsersRecorder} />}
     </Box>
     {renaming && <CameraNameDialog key={renaming.id} camera={renaming} hasNext={!!nextCamera} close={() => setRenaming(null)} saved={(updated, next) => { setCameras(prev => prev.map(c => c.id === updated.id ? updated : c)); setRenaming(next ? nextCamera ?? null : null); }}/>}
     {addingRecorder && <AddRecorderDialog onClose={() => setAddingRecorder(false)} onCreated={() => { setAddingRecorder(false); void load(); }} onError={setError} />}
@@ -148,8 +148,27 @@ export default function App() {
   </Box>;
 }
 
-function Content({ view, onOpenRecorder, recorders, cameras, names, onRefresh, onSync, onSnapshot, onRename, onDelete, onUsers }: { view: View; onOpenRecorder: (id: number, status?: CameraStatus) => void; recorders: Recorder[]; cameras: Camera[]; names: { recorder: Map<number, string> }; onRefresh: (id: number) => void; onSync: (id: number) => void; onSnapshot: (camera: Camera) => void; onRename: (camera: Camera) => void; onDelete: (recorder: Recorder) => void; onUsers: (recorder: Recorder) => void }) {
-  if (view === "dashboard") return <Stack direction={{ xs: "column", md: "row" }} spacing={2}>{[["Rejestratory", recorders.length], ["Kamery", cameras.length], ["Rejestratory online", recorders.filter((item) => item.status === "online").length], ["Kamery online", cameras.filter((item) => item.online).length]].map(([label, amount]) => <Paper key={String(label)} sx={{ p: 3, flex: 1 }}><Typography color="text.secondary">{label}</Typography><Typography variant="h3">{amount}</Typography></Paper>)}</Stack>;
+function Content({ view, onOpenCameras, recorders, cameras, names, onRefresh, onSync, onSnapshot, onRename, onDelete, onUsers }: { view: View; onOpenCameras: (id: number | "all", status?: CameraStatus) => void; recorders: Recorder[]; cameras: Camera[]; names: { recorder: Map<number, string> }; onRefresh: (id: number) => void; onSync: (id: number) => void; onSnapshot: (camera: Camera) => void; onRename: (camera: Camera) => void; onDelete: (recorder: Recorder) => void; onUsers: (recorder: Recorder) => void }) {
+  if (view === "dashboard") {
+    const offline = cameras.filter(camera => cameraStatus(camera) === "offline").length;
+    return <Stack direction={{ xs: "column", md: "row" }} spacing={2} useFlexGap flexWrap="wrap">
+      {[
+        ["Rejestratory", recorders.length], ["Kamery", cameras.length],
+        ["Rejestratory online", recorders.filter(r => r.status === "online").length],
+        ["Kamery online", cameras.filter(c => c.online).length],
+      ].map(([label, amount]) => <Paper key={label} sx={{ p: 3, flex: 1 }}>
+        <Typography color="text.secondary">{label}</Typography><Typography variant="h3">{amount}</Typography>
+      </Paper>)}
+      <Paper sx={{ display: "flex", flex: 1 }}>
+        <ButtonBase onClick={() => onOpenCameras("all", "offline")}
+          sx={{ p: 3, width: "100%", flexDirection: "column", alignItems: "flex-start", color: "error.main",
+                borderRadius: "inherit", "&:hover": { bgcolor: "action.hover" },
+                "&.Mui-focusVisible": { outline: "2px solid currentColor" } }}>
+          <Typography component="span">Kamery offline</Typography><Typography component="span" variant="h3">{offline}</Typography>
+        </ButtonBase>
+      </Paper>
+    </Stack>;
+  }
   if (view === "recorders") {
     const counts = new Map<number, { online: number; offline: number }>();
     for (const camera of cameras) {
@@ -161,10 +180,10 @@ function Content({ view, onOpenRecorder, recorders, cameras, names, onRefresh, o
     }
     const countButton = (recorder: Recorder, status: "online" | "offline") => {
       const count = counts.get(recorder.id)?.[status] ?? 0;
-      return <Button key={status} size="small" aria-label={`Kamery ${status}: ${count}, ${recorder.name}`}
-        onClick={() => onOpenRecorder(recorder.id, status)}>{count}</Button>;
+      return <Button key={status} size="small" color={status === "offline" ? "error" : "primary"} aria-label={`Kamery ${status}: ${count}, ${recorder.name}`}
+        onClick={() => onOpenCameras(recorder.id, status)}>{count}</Button>;
     };
-    return <DataTable onRowClick={index => onOpenRecorder(recorders[index].id)} actions={[7]}
+    return <DataTable onRowClick={index => onOpenCameras(recorders[index].id)} actions={[7]}
       heads={["Nazwa", "Adres", "Status", "Kamery online", "Kamery offline", "HDD", "Temperatura", "Akcje"]}
       values={{
         0:recorders.map(r => r.name), 2:recorders.map(r => r.status),
@@ -172,7 +191,7 @@ function Content({ view, onOpenRecorder, recorders, cameras, names, onRefresh, o
         5:recorders.map(r => r.hdd_free_bytes), 6:recorders.map(r => r.temperature_celsius),
       }}
       rows={recorders.map(item => [
-        <Button key={item.id} sx={{textTransform:"none"}} onClick={() => onOpenRecorder(item.id)}>{item.name}</Button>,
+        <Button key={item.id} sx={{textTransform:"none"}} onClick={() => onOpenCameras(item.id)}>{item.name}</Button>,
         `${item.ip}:${item.port}`, statusChip(item.status), countButton(item, "online"), countButton(item, "offline"),
         `${bytes(item.hdd_free_bytes)} / ${bytes(item.hdd_total_bytes)}`,
         item.temperature_celsius === null ? "—" : `${item.temperature_celsius} °C`,
